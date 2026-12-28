@@ -3,6 +3,8 @@ import Testing
 
 @testable import UpThere
 
+/// Serialized because all tests share the static `MockURLProtocol.requestHandler`
+@Suite(.serialized)
 struct FlightServiceTests {
     
     private let boundingBox = BoundingBox.around(
