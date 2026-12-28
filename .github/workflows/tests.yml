@@ -16,8 +16,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The master ruleset requires the checks "test (iOS, UpThere)" and "test (macOS, UpThereMac)".
+  # Renaming this job or changing the matrix values changes those names and blocks merging.
   test:
-    name: ${{ matrix.platform }}
     runs-on: macos-latest
     timeout-minutes: 30
     strategy:
