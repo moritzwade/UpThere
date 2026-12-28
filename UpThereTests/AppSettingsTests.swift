@@ -10,25 +10,25 @@ struct AppSettingsTests {
 
     @Test
     func testDefaultSearchRadius() {
-        let settings = AppSettings()
+        let settings = AppSettings.ephemeral()
         #expect(settings.searchRadius == .twoHundred)
     }
 
     @Test
     func testDefaultRefreshOption() {
-        let settings = AppSettings()
+        let settings = AppSettings.ephemeral()
         #expect(settings.refreshOption == .often)
     }
 
     @Test
     func testDefaultMapStyle() {
-        let settings = AppSettings()
+        let settings = AppSettings.ephemeral()
         #expect(settings.mapStyle == .standard)
     }
 
     @Test
     func testDefaultCredentialsEmpty() {
-        let settings = AppSettings()
+        let settings = AppSettings.ephemeral()
         #expect(settings.customClientId.isEmpty)
         #expect(settings.customClientSecret.isEmpty)
         #expect(!settings.hasCustomCredentials)
@@ -38,7 +38,7 @@ struct AppSettingsTests {
 
     @Test
     func testEffectiveRefreshInterval_presets() {
-        let settings = AppSettings()
+        let settings = AppSettings.ephemeral()
 
         settings.refreshOption = .often
         #expect(settings.effectiveRefreshInterval == 5)
@@ -52,14 +52,14 @@ struct AppSettingsTests {
 
     @Test
     func testEffectiveRefreshInterval_manual() {
-        let settings = AppSettings()
+        let settings = AppSettings.ephemeral()
         settings.refreshOption = .manual
         #expect(settings.effectiveRefreshInterval == nil)
     }
 
     @Test
     func testEffectiveRefreshInterval_custom() {
-        let settings = AppSettings()
+        let settings = AppSettings.ephemeral()
         settings.refreshOption = .custom
         settings.customRefreshSeconds = 15
         #expect(settings.effectiveRefreshInterval == 15)
@@ -67,7 +67,7 @@ struct AppSettingsTests {
 
     @Test
     func testEffectiveRefreshInterval_custom_minimum() {
-        let settings = AppSettings()
+        let settings = AppSettings.ephemeral()
         settings.refreshOption = .custom
         settings.customRefreshSeconds = 0.5
         #expect(settings.effectiveRefreshInterval == 1)
@@ -75,56 +75,110 @@ struct AppSettingsTests {
 
     // MARK: - Persistence
 
-    @Test
-    func testSearchRadiusPersistence() {
-        let settings = AppSettings()
-        settings.searchRadius = .fiveHundred
-        #expect(settings.searchRadius == .fiveHundred)
-
-        let fresh = AppSettings()
-        #expect(fresh.searchRadius == .fiveHundred)
-
-        UserDefaults.standard.removeObject(forKey: "upthere.searchRadius")
+    /// Storage shared by two `AppSettings` instances to simulate an app restart
+    private func withStorage(_ body: (UserDefaults, InMemorySecretStore) -> Void) {
+        let suiteName = "upthere.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        body(defaults, InMemorySecretStore())
     }
 
     @Test
-    func testRefreshOptionPersistence() {
-        let settings = AppSettings()
-        settings.refreshOption = .seldom
-        #expect(settings.refreshOption == .seldom)
+    func testSettingsPersistAcrossInstances() {
+        withStorage { defaults, secrets in
+            let settings = AppSettings(defaults: defaults, secrets: secrets)
+            settings.searchRadius = .fiveHundred
+            settings.refreshOption = .custom
+            settings.customRefreshSeconds = 42
+            settings.mapStyle = .hybrid
+            settings.altitudeUnit = .feet
+            settings.speedUnit = .knots
 
-        let fresh = AppSettings()
-        #expect(fresh.refreshOption == .seldom)
-
-        UserDefaults.standard.removeObject(forKey: "upthere.refreshOption")
+            let fresh = AppSettings(defaults: defaults, secrets: secrets)
+            #expect(fresh.searchRadius == .fiveHundred)
+            #expect(fresh.refreshOption == .custom)
+            #expect(fresh.customRefreshSeconds == 42)
+            #expect(fresh.mapStyle == .hybrid)
+            #expect(fresh.altitudeUnit == .feet)
+            #expect(fresh.speedUnit == .knots)
+        }
     }
 
     @Test
-    func testMapStylePersistence() {
-        let settings = AppSettings()
-        settings.mapStyle = .hybrid
-        #expect(settings.mapStyle == .hybrid)
+    func testCredentialsAreStoredOnlyInSecretStore() {
+        withStorage { defaults, secrets in
+            let settings = AppSettings(defaults: defaults, secrets: secrets)
+            settings.customClientId = "my-id"
+            settings.customClientSecret = "my-secret"
+            settings.aviationStackApiKey = "my-key"
 
-        let fresh = AppSettings()
-        #expect(fresh.mapStyle == .hybrid)
+            for key in ["upthere.customClientId", "upthere.customClientSecret", "upthere.aviationStackApiKey"] {
+                #expect(defaults.object(forKey: key) == nil)
+                #expect(secrets.string(forKey: key) != nil)
+            }
 
-        UserDefaults.standard.removeObject(forKey: "upthere.mapStyle")
+            let fresh = AppSettings(defaults: defaults, secrets: secrets)
+            #expect(fresh.customClientId == "my-id")
+            #expect(fresh.customClientSecret == "my-secret")
+            #expect(fresh.aviationStackApiKey == "my-key")
+            #expect(fresh.hasCustomCredentials)
+        }
     }
 
     @Test
-    func testCredentialsPersistence() {
-        let settings = AppSettings()
-        settings.customClientId = "my-id"
-        settings.customClientSecret = "my-secret"
-        #expect(settings.hasCustomCredentials)
+    func testClearingCredentialsRemovesThem() {
+        withStorage { defaults, secrets in
+            let settings = AppSettings(defaults: defaults, secrets: secrets)
+            settings.customClientSecret = "my-secret"
+            settings.customClientSecret = ""
+            #expect(secrets.string(forKey: "upthere.customClientSecret") == nil)
+        }
+    }
 
-        let fresh = AppSettings()
-        #expect(fresh.customClientId == "my-id")
-        #expect(fresh.customClientSecret == "my-secret")
-        #expect(fresh.hasCustomCredentials)
+    // MARK: - Migration
 
-        UserDefaults.standard.removeObject(forKey: "upthere.customClientId")
-        UserDefaults.standard.removeObject(forKey: "upthere.customClientSecret")
+    @Test
+    func testLegacyCredentialsAreMigrated() {
+        withStorage { defaults, secrets in
+            defaults.set("old-secret", forKey: "upthere.customClientSecret")
+
+            let settings = AppSettings(defaults: defaults, secrets: secrets)
+
+            #expect(settings.customClientSecret == "old-secret")
+            #expect(secrets.string(forKey: "upthere.customClientSecret") == "old-secret")
+            #expect(defaults.object(forKey: "upthere.customClientSecret") == nil)
+        }
+    }
+
+    @Test
+    func testLegacyCredentialsAreKeptWhenSecretStoreFails() {
+        struct FailingSecretStore: SecretStore {
+            func string(forKey key: String) -> String? { nil }
+            func set(_ value: String, forKey key: String) -> Bool { false }
+        }
+        withStorage { defaults, _ in
+            defaults.set("old-secret", forKey: "upthere.customClientSecret")
+
+            let settings = AppSettings(defaults: defaults, secrets: FailingSecretStore())
+
+            #expect(settings.customClientSecret == "old-secret")
+            #expect(defaults.string(forKey: "upthere.customClientSecret") == "old-secret")
+        }
+    }
+
+    // MARK: - Test Isolation
+
+    @Test
+    func testSharedSettingsAreIsolatedInTests() {
+        #expect(AppEnvironment.isRunningTests)
+
+        let key = "upthere.mapStyle"
+        let realValue = UserDefaults.standard.string(forKey: key)
+        let original = AppSettings.shared.mapStyle
+        defer { AppSettings.shared.mapStyle = original }
+
+        AppSettings.shared.mapStyle = original == .hybrid ? .satellite : .hybrid
+        #expect(UserDefaults.standard.string(forKey: key) == realValue)
     }
 
     // MARK: - Enum Cases
@@ -160,38 +214,14 @@ struct AppSettingsTests {
 
     @Test
     func testDefaultAltitudeUnit() {
-        let settings = AppSettings()
+        let settings = AppSettings.ephemeral()
         #expect(settings.altitudeUnit == .meters)
     }
 
     @Test
     func testDefaultSpeedUnit() {
-        let settings = AppSettings()
+        let settings = AppSettings.ephemeral()
         #expect(settings.speedUnit == .kmh)
-    }
-
-    @Test
-    func testAltitudeUnitPersistence() {
-        let settings = AppSettings()
-        settings.altitudeUnit = .feet
-        #expect(settings.altitudeUnit == .feet)
-
-        let fresh = AppSettings()
-        #expect(fresh.altitudeUnit == .feet)
-
-        UserDefaults.standard.removeObject(forKey: "upthere.altitudeUnit")
-    }
-
-    @Test
-    func testSpeedUnitPersistence() {
-        let settings = AppSettings()
-        settings.speedUnit = .knots
-        #expect(settings.speedUnit == .knots)
-
-        let fresh = AppSettings()
-        #expect(fresh.speedUnit == .knots)
-
-        UserDefaults.standard.removeObject(forKey: "upthere.speedUnit")
     }
 
     // MARK: - Unit Enum Cases

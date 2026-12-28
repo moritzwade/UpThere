@@ -40,7 +40,7 @@ actor FlightService {
     /// Update credentials when settings change
     func updateCredentials(_ newCredentials: ResolvedCredentials) {
         // Clear cached token when credentials change
-        if credentials.sourceDescription != newCredentials.sourceDescription {
+        if credentials != newCredentials {
             accessToken = nil
             tokenExpiresAt = nil
         }
