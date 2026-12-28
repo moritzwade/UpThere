@@ -86,10 +86,10 @@ Provides pre-built JSON fixtures for:
 
 | Property | Value |
 |----------|-------|
-| Trigger | Push to main/master, PR to main/master |
+| Trigger | Push to main/master, PR to main/master, manual |
 | Runner | `macos-latest` |
-| Platforms | iOS (iPhone 17 simulator), macOS (arm64) |
-| Code signing | Disabled (`CODE_SIGN_IDENTITY=""`) |
+| Platforms | iOS (first iPhone of the newest installed simulator runtime), macOS |
+| Code signing | Disabled (`CODE_SIGNING_ALLOWED=NO`) |
 
 ## Testing Conventions
 
