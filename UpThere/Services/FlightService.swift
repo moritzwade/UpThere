@@ -194,16 +194,12 @@ actor FlightService {
         return accessToken
     }
     
-    /// Fetch historical flight states for a specific aircraft.
-    /// Returns an array of (timestamp, longitude, latitude) tuples.
-    /// - Parameters:
-    ///   - icao24: The ICAO24 hex identifier of the aircraft
-    ///   - timeFrom: Start of the time range (Unix timestamp)
-    ///   - timeTo: End of the time range (Unix timestamp)
-    /// - Returns: Array of (date, longitude, latitude) tuples sorted by time
-    func fetchFlightHistory(icao24: String, timeFrom: Int, timeTo: Int) async throws -> [(date: Date, longitude: Double, latitude: Double)] {
-        let url = try buildHistoryURL(icao24: icao24, timeFrom: timeFrom, timeTo: timeTo)
-        AppLogger.flightService.debug("Fetching flight history for \(icao24, privacy: .public) from \(timeFrom, privacy: .public) to \(timeTo, privacy: .public)")
+    /// Fetch the track of an aircraft's current flight.
+    /// - Parameter icao24: The ICAO24 hex identifier of the aircraft
+    /// - Returns: Array of (date, longitude, latitude) tuples; empty if OpenSky has no track
+    func fetchFlightHistory(icao24: String) async throws -> [(date: Date, longitude: Double, latitude: Double)] {
+        let url = try buildHistoryURL(icao24: icao24)
+        AppLogger.flightService.debug("Fetching flight history for \(icao24, privacy: .public)")
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
 
@@ -222,17 +218,20 @@ actor FlightService {
 
             switch httpResponse.statusCode {
             case 200:
-                let historyResponse = try OpenSkyHistoryResponse.parse(from: data)
-                let positions = historyResponse.toPositions()
+                let trackResponse = try OpenSkyTrackResponse.parse(from: data)
+                let positions = trackResponse.toPositions()
                 AppLogger.flightService.debug("Fetched \(positions.count, privacy: .public) historical positions for \(icao24, privacy: .public)")
                 return positions
+            case 404:
+                AppLogger.flightService.debug("No track available for \(icao24, privacy: .public)")
+                return []
             case 401:
                 AppLogger.flightService.warning("Received 401 from history API, refreshing token and retrying")
                 accessToken = nil
                 tokenExpiresAt = nil
                 if credentials.isConfigured {
                     let newToken = try await getAccessToken()
-                    return try await fetchFlightHistoryWithToken(newToken, icao24: icao24, timeFrom: timeFrom, timeTo: timeTo)
+                    return try await fetchFlightHistoryWithToken(newToken, icao24: icao24)
                 }
                 throw OpenSkyError.unauthorized
             case 429:
@@ -253,8 +252,8 @@ actor FlightService {
     }
 
     /// Fetch flight history with a specific token (retry after 401)
-    private func fetchFlightHistoryWithToken(_ token: String, icao24: String, timeFrom: Int, timeTo: Int) async throws -> [(date: Date, longitude: Double, latitude: Double)] {
-        let url = try buildHistoryURL(icao24: icao24, timeFrom: timeFrom, timeTo: timeTo)
+    private func fetchFlightHistoryWithToken(_ token: String, icao24: String) async throws -> [(date: Date, longitude: Double, latitude: Double)] {
+        let url = try buildHistoryURL(icao24: icao24)
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -273,8 +272,8 @@ actor FlightService {
             throw OpenSkyError.invalidResponse
         }
 
-        let historyResponse = try OpenSkyHistoryResponse.parse(from: data)
-        let positions = historyResponse.toPositions()
+        let trackResponse = try OpenSkyTrackResponse.parse(from: data)
+        let positions = trackResponse.toPositions()
         AppLogger.flightService.debug("Fetched \(positions.count, privacy: .public) historical positions for \(icao24, privacy: .public) (after token refresh)")
         return positions
     }
@@ -292,12 +291,11 @@ actor FlightService {
     }
 
     /// Build URL for the flight history endpoint
-    private func buildHistoryURL(icao24: String, timeFrom: Int, timeTo: Int) throws -> URL {
-        var components = URLComponents(string: "\(OpenSkyConfig.default.baseURL)/api/states/all")
+    private func buildHistoryURL(icao24: String) throws -> URL {
+        var components = URLComponents(string: "\(OpenSkyConfig.default.baseURL)/tracks/all")
         components?.queryItems = [
             URLQueryItem(name: "icao24", value: icao24),
-            URLQueryItem(name: "time", value: String(timeFrom)),
-            URLQueryItem(name: "endTime", value: String(timeTo))
+            URLQueryItem(name: "time", value: "0") // 0 = current flight
         ]
 
         guard let url = components?.url else {

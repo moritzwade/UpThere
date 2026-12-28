@@ -134,59 +134,40 @@ struct OpenSkyResponseTests {
         #expect(flights[0].baroAltitude == nil)
     }
     
-    // MARK: - OpenSkyHistoryResponse Tests
+    // MARK: - OpenSkyTrackResponse Tests
     
     @Test
-    func testHistoryParseValidResponse() throws {
-        let response = try OpenSkyHistoryResponse.parse(from: TestData.validHistoryResponse)
+    func testTrackToPositions() throws {
+        let positions = try OpenSkyTrackResponse.parse(from: TestData.validTrackResponse).toPositions()
         
-        #expect(response.time == 1704067200)
-        #expect(response.states?.count == 3)
-    }
-    
-    @Test
-    func testHistoryParseEmptyResponse() throws {
-        let response = try OpenSkyHistoryResponse.parse(from: TestData.emptyHistoryResponse)
-        
-        #expect(response.time == 1704067200)
-        #expect(response.states?.isEmpty == true)
-    }
-    
-    @Test
-    func testHistoryToPositions() throws {
-        let response = try OpenSkyHistoryResponse.parse(from: TestData.validHistoryResponse)
-        let positions = response.toPositions()
-        
+        // The waypoint without a position is skipped
         #expect(positions.count == 3)
-        // First position
         #expect(positions[0].latitude == 37.7000)
         #expect(positions[0].longitude == -122.5000)
         #expect(positions[0].date == Date(timeIntervalSince1970: 1704063600))
-        // Last position
+        #expect(positions[1].date == Date(timeIntervalSince1970: 1704065400))
         #expect(positions[2].latitude == 37.7749)
         #expect(positions[2].longitude == -122.4194)
     }
     
     @Test
-    func testHistoryToPositionsEmptyStates() throws {
-        let response = try OpenSkyHistoryResponse.parse(from: TestData.emptyHistoryResponse)
-        let positions = response.toPositions()
-        
+    func testTrackEmptyPath() throws {
+        let positions = try OpenSkyTrackResponse.parse(from: TestData.emptyTrackResponse).toPositions()
         #expect(positions.isEmpty)
     }
     
     @Test
-    func testHistoryToPositionsNullStates() throws {
-        let data = """
-        {
-            "time": 1704067200,
-            "states": null
-        }
-        """.data(using: .utf8)!
-        
-        let response = try OpenSkyHistoryResponse.parse(from: data)
-        let positions = response.toPositions()
-        
+    func testTrackNullPath() throws {
+        let data = #"{"icao24": "3c6444", "path": null}"#.data(using: .utf8)!
+        let positions = try OpenSkyTrackResponse.parse(from: data).toPositions()
         #expect(positions.isEmpty)
+    }
+    
+    @Test
+    func testTrackRejectsUnexpectedJSON() {
+        let data = #"{"status": 404}"#.data(using: .utf8)!
+        #expect(throws: OpenSkyError.self) {
+            try OpenSkyTrackResponse.parse(from: data)
+        }
     }
 }
