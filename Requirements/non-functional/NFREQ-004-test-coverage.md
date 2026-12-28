@@ -49,6 +49,7 @@ The application uses Swift Testing framework for comprehensive unit test coverag
 4. Test data fixtures are provided via `TestData` enum
 5. Tests run on both iOS and macOS targets in CI
 6. Custom `URLSession` can be injected into `FlightService` for testing
+7. Tests never read or change the real settings, Keychain, or location; settings tests use `AppSettings.ephemeral()`
 
 ## Test Coverage by Module
 

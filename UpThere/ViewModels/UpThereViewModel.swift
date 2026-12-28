@@ -283,7 +283,7 @@ class UpThereViewModel {
         settingsObserverTask = Task { [weak self] in
             guard let self = self else { return }
             var lastRefreshOption = self.settings.refreshOption
-            var lastHasCredentials = self.settings.hasCustomCredentials
+            var lastCredentials = ResolvedCredentials.resolve(from: self.settings)
             var lastAviationStackKey = self.settings.resolvedAviationStackKey
             
             while !Task.isCancelled {
@@ -291,7 +291,7 @@ class UpThereViewModel {
                 guard !Task.isCancelled else { return }
                 
                 let currentRefreshOption = self.settings.refreshOption
-                let currentHasCredentials = self.settings.hasCustomCredentials
+                let currentCredentials = ResolvedCredentials.resolve(from: self.settings)
                 let currentAviationStackKey = self.settings.resolvedAviationStackKey
                 
                 // Restart auto-refresh if interval option changed
@@ -301,10 +301,9 @@ class UpThereViewModel {
                 }
                 
                 // Update FlightService credentials if they changed
-                if currentHasCredentials != lastHasCredentials {
-                    lastHasCredentials = currentHasCredentials
-                    let credentials = ResolvedCredentials.resolve(from: self.settings)
-                    await self.flightService.updateCredentials(credentials)
+                if currentCredentials != lastCredentials {
+                    lastCredentials = currentCredentials
+                    await self.flightService.updateCredentials(currentCredentials)
                 }
                 
                 // Update AviationStack API key if it changed

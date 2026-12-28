@@ -134,71 +134,74 @@ enum SpeedUnit: String, CaseIterable, Identifiable {
 
 // MARK: - AppSettings
 
-/// Application-wide settings persisted via UserDefaults
+/// Application-wide settings persisted via UserDefaults, with credentials in the Keychain
 @Observable
 @MainActor
 final class AppSettings {
 
     // MARK: - Shared Instance
 
-    static let shared = AppSettings()
+    /// The app's settings. Uses throwaway storage while running tests, so tests can't change real settings.
+    static let shared = AppEnvironment.isRunningTests
+        ? AppSettings.ephemeral()
+        : AppSettings(defaults: .standard, secrets: KeychainSecretStore())
 
     // MARK: - Public Properties
 
     var searchRadius: SearchRadius {
         didSet {
-            UserDefaults.standard.set(self.searchRadius.rawValue, forKey: Keys.searchRadius)
+            defaults.set(self.searchRadius.rawValue, forKey: Keys.searchRadius)
             AppLogger.viewModel.debug("Settings: search radius changed to \(self.searchRadius.displayName, privacy: .public)")
         }
     }
 
     var refreshOption: RefreshIntervalOption {
         didSet {
-            UserDefaults.standard.set(self.refreshOption.rawValue, forKey: Keys.refreshOption)
+            defaults.set(self.refreshOption.rawValue, forKey: Keys.refreshOption)
             AppLogger.viewModel.debug("Settings: refresh option changed to \(self.refreshOption.displayName, privacy: .public)")
         }
     }
 
     var customRefreshSeconds: Double {
         didSet {
-            UserDefaults.standard.set(self.customRefreshSeconds, forKey: Keys.customRefreshSeconds)
+            defaults.set(self.customRefreshSeconds, forKey: Keys.customRefreshSeconds)
         }
     }
 
     var mapStyle: AppMapStyle {
         didSet {
-            UserDefaults.standard.set(self.mapStyle.rawValue, forKey: Keys.mapStyle)
+            defaults.set(self.mapStyle.rawValue, forKey: Keys.mapStyle)
             AppLogger.viewModel.debug("Settings: map style changed to \(self.mapStyle.displayName, privacy: .public)")
         }
     }
 
     var customClientId: String {
         didSet {
-            UserDefaults.standard.set(self.customClientId, forKey: Keys.customClientId)
+            secrets.set(self.customClientId, forKey: Keys.customClientId)
         }
     }
 
     var customClientSecret: String {
         didSet {
-            UserDefaults.standard.set(self.customClientSecret, forKey: Keys.customClientSecret)
+            secrets.set(self.customClientSecret, forKey: Keys.customClientSecret)
         }
     }
 
     var altitudeUnit: AltitudeUnit {
         didSet {
-            UserDefaults.standard.set(self.altitudeUnit.rawValue, forKey: Keys.altitudeUnit)
+            defaults.set(self.altitudeUnit.rawValue, forKey: Keys.altitudeUnit)
         }
     }
 
     var speedUnit: SpeedUnit {
         didSet {
-            UserDefaults.standard.set(self.speedUnit.rawValue, forKey: Keys.speedUnit)
+            defaults.set(self.speedUnit.rawValue, forKey: Keys.speedUnit)
         }
     }
 
     var aviationStackApiKey: String {
         didSet {
-            UserDefaults.standard.set(self.aviationStackApiKey, forKey: Keys.aviationStackApiKey)
+            secrets.set(self.aviationStackApiKey, forKey: Keys.aviationStackApiKey)
         }
     }
 
@@ -246,68 +249,83 @@ final class AppSettings {
         static let aviationStackApiKey = "upthere.aviationStackApiKey"
     }
 
-    /// Internal initializer for testing; reads from UserDefaults
-    init() {
-        let storedRadius = UserDefaults.standard.double(forKey: Keys.searchRadius)
+    private let defaults: UserDefaults
+    private let secrets: any SecretStore
+
+    /// Load settings from the given storage
+    init(defaults: UserDefaults, secrets: any SecretStore) {
+        self.defaults = defaults
+        self.secrets = secrets
+
+        let storedRadius = defaults.double(forKey: Keys.searchRadius)
         self.searchRadius = SearchRadius(rawValue: storedRadius) ?? .twoHundred
 
-        if let raw = UserDefaults.standard.string(forKey: Keys.refreshOption),
+        if let raw = defaults.string(forKey: Keys.refreshOption),
            let option = RefreshIntervalOption(rawValue: raw) {
             self.refreshOption = option
         } else {
             self.refreshOption = .often
         }
 
-        let storedCustomSeconds = UserDefaults.standard.double(forKey: Keys.customRefreshSeconds)
+        let storedCustomSeconds = defaults.double(forKey: Keys.customRefreshSeconds)
         self.customRefreshSeconds = storedCustomSeconds > 0 ? storedCustomSeconds : 10
 
-        if let raw = UserDefaults.standard.string(forKey: Keys.mapStyle),
+        if let raw = defaults.string(forKey: Keys.mapStyle),
            let style = AppMapStyle(rawValue: raw) {
             self.mapStyle = style
         } else {
             self.mapStyle = .standard
         }
 
-        self.customClientId = UserDefaults.standard.string(forKey: Keys.customClientId) ?? ""
-        self.customClientSecret = UserDefaults.standard.string(forKey: Keys.customClientSecret) ?? ""
+        self.customClientId = Self.loadSecret(forKey: Keys.customClientId, from: secrets, migratingFrom: defaults)
+        self.customClientSecret = Self.loadSecret(forKey: Keys.customClientSecret, from: secrets, migratingFrom: defaults)
 
-        if let raw = UserDefaults.standard.string(forKey: Keys.altitudeUnit),
+        if let raw = defaults.string(forKey: Keys.altitudeUnit),
            let unit = AltitudeUnit(rawValue: raw) {
             self.altitudeUnit = unit
         } else {
             self.altitudeUnit = .meters
         }
 
-        if let raw = UserDefaults.standard.string(forKey: Keys.speedUnit),
+        if let raw = defaults.string(forKey: Keys.speedUnit),
            let unit = SpeedUnit(rawValue: raw) {
             self.speedUnit = unit
         } else {
             self.speedUnit = .kmh
         }
 
-        self.aviationStackApiKey = UserDefaults.standard.string(forKey: Keys.aviationStackApiKey) ?? ""
+        self.aviationStackApiKey = Self.loadSecret(forKey: Keys.aviationStackApiKey, from: secrets, migratingFrom: defaults)
+    }
+
+    /// Load a secret, moving a value saved in UserDefaults by earlier versions to the secret store.
+    /// The old value is only removed once the secret store holds one.
+    private static func loadSecret(
+        forKey key: String,
+        from secrets: any SecretStore,
+        migratingFrom defaults: UserDefaults
+    ) -> String {
+        let legacyValue = defaults.string(forKey: key)
+
+        if let secret = secrets.string(forKey: key) {
+            if legacyValue != nil { defaults.removeObject(forKey: key) }
+            return secret
+        }
+
+        guard let legacyValue, !legacyValue.isEmpty else { return "" }
+        if secrets.set(legacyValue, forKey: key) {
+            defaults.removeObject(forKey: key)
+            AppLogger.viewModel.info("Settings: moved \(key, privacy: .public) to the Keychain")
+        }
+        return legacyValue
     }
 
     // MARK: - Test Helpers
 
-    /// Private initializer that bypasses UserDefaults (for testing)
-    private init(customClientId: String, customClientSecret: String, aviationStackApiKey: String = "") {
-        self.searchRadius = .twoHundred
-        self.refreshOption = .often
-        self.customRefreshSeconds = 10
-        self.mapStyle = .standard
-        self.customClientId = customClientId
-        self.customClientSecret = customClientSecret
-        self.altitudeUnit = .meters
-        self.speedUnit = .kmh
-        self.aviationStackApiKey = aviationStackApiKey
-    }
-
-    /// Create a test instance with a given OpenSkyConfig (bypasses UserDefaults)
-    static func testConfig(_ config: OpenSkyConfig) -> AppSettings {
-        AppSettings(
-            customClientId: config.clientId ?? "",
-            customClientSecret: config.clientSecret ?? ""
-        )
+    /// Create settings backed by empty storage that is never shared with the app
+    static func ephemeral() -> AppSettings {
+        let suiteName = "upthere.ephemeral.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        return AppSettings(defaults: defaults, secrets: InMemorySecretStore())
     }
 }
