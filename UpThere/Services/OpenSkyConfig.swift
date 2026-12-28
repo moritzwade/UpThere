@@ -40,7 +40,7 @@ struct OpenSkyConfig {
 // MARK: - Credential Resolution
 
 /// Result of resolving API credentials from multiple sources
-struct ResolvedCredentials {
+struct ResolvedCredentials: Equatable {
     let clientId: String?
     let clientSecret: String?
     /// Human-readable description of the source used, for logging

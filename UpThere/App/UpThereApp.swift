@@ -2,11 +2,14 @@ import SwiftUI
 
 @main
 struct UpThereApp: App {
-    @State private var settings = AppSettings.shared
-
     var body: some Scene {
         WindowGroup {
-            ContentView(settings: settings)
+            // As a test host, don't load real settings or start tracking
+            if AppEnvironment.isRunningTests {
+                Text("Running tests")
+            } else {
+                ContentView(settings: .shared)
+            }
         }
     }
 }
