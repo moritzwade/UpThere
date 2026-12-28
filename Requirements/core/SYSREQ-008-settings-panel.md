@@ -71,17 +71,29 @@ scenarios:
     given: An AviationStack API key is configured
     when: User taps "Clear API Key"
     then: The key is cleared and route lookups fall back to the environment variable
+  - id: SC-SYSREQ-008-14
+    name: Migrate credentials to the Keychain
+    given: An earlier version stored credentials in UserDefaults
+    when: The app is launched
+    then: The credentials are moved to the Keychain and removed from UserDefaults
+  - id: SC-SYSREQ-008-15
+    name: Replace custom API credentials
+    given: Custom API credentials are configured and in use
+    when: User enters different credentials
+    then: The cached token is discarded and the new credentials are used without restarting the app
 ---
 
 # SYSREQ-008: Settings Panel
 
 ## Description
 
-The application provides a settings panel that allows users to configure search radius, auto-refresh interval, map style, unit preferences (altitude and speed), and custom API credentials. All settings are persisted via `UserDefaults` and survive app restarts, development rebuilds, and App Store updates.
+The application provides a settings panel that allows users to configure search radius, auto-refresh interval, map style, unit preferences (altitude and speed), and custom API credentials. Preferences are persisted via `UserDefaults` and credentials in the Keychain; both survive app restarts, development rebuilds, and App Store updates.
 
 ## Source Files
 
 - `UpThere/Models/AppSettings.swift` — Settings model and persistence
+- `UpThere/Services/SecretStore.swift` — Keychain storage for credentials
+- `UpThere/Services/AppEnvironment.swift` — Test host detection
 - `UpThere/Views/SettingsView.swift` — Settings UI
 - `UpThere/Views/ContentView.swift` — Settings sheet presentation
 - `UpThere/Services/OpenSkyConfig.swift` — `ResolvedCredentials` struct and resolution logic
@@ -94,10 +106,12 @@ The application provides a settings panel that allows users to configure search 
 2. Settings are presented as a sheet with a `NavigationStack` and `Form` layout
 3. A "Done" button in the toolbar dismisses the settings sheet
 4. Seven configuration sections are available: Search Radius, Auto-Refresh, Map Style, Units, OpenSky API, AviationStack API
-5. All settings are persisted to `UserDefaults` with keys prefixed `upthere.`
+5. Preferences are persisted to `UserDefaults` and credentials to the Keychain (service `com.moritzwade.upthere`), with keys prefixed `upthere.`
 6. Settings changes take effect reactively without requiring an app restart
 7. The `AppSettings` class is `@Observable` and `@MainActor`
 8. The `FlightService` receives `ResolvedCredentials` (a plain struct) to avoid MainActor isolation conflicts
+9. While running tests, the app uses throwaway storage and never reads or changes real settings
+10. Credentials are never written to the log
 
 ## Search Radius
 
@@ -184,7 +198,7 @@ The `Flight` model stores speed in m/s (`velocity`) and provides `speedKnots` an
 ### OpenSky (OAuth2)
 
 ```
-1. Custom settings (Client ID + Client Secret from UserDefaults)
+1. Custom settings (Client ID + Client Secret from the Keychain)
    ↓ if not configured
 2. Environment variables (OPENSKY_CLIENT_ID + OPENSKY_CLIENT_SECRET)
    ↓ if not configured
@@ -201,7 +215,7 @@ Using API credentials from: none — unauthenticated
 ### AviationStack (API Key)
 
 ```
-1. Custom settings (API Key from UserDefaults)
+1. Custom settings (API Key from the Keychain)
    ↓ if not configured
 2. Environment variable (AVIATIONSTACK_API_KEY)
    ↓ if not configured
@@ -212,22 +226,22 @@ Using API credentials from: none — unauthenticated
 
 The `UpThereViewModel` polls settings every 500ms via `observeSettingsChanges()` to detect:
 - **Refresh option changes** → restarts the auto-refresh task with the new interval
-- **OpenSky credential changes** → calls `flightService.updateCredentials()` with resolved credentials, clearing the cached token if the source changed
+- **OpenSky credential changes** → calls `flightService.updateCredentials()` with resolved credentials, clearing the cached token if any value changed
 - **AviationStack API key changes** → calls `routeService.updateApiKey()` with the new key, clearing the route cache
 
 ## Persistence Keys
 
-| Key | Type | Default |
-|-----|------|---------|
-| `upthere.searchRadius` | Double | 200 |
-| `upthere.refreshOption` | String | "often" |
-| `upthere.customRefreshSeconds` | Double | 10 |
-| `upthere.mapStyle` | String | "standard" |
-| `upthere.altitudeUnit` | String | "meters" |
-| `upthere.speedUnit` | String | "kmh" |
-| `upthere.customClientId` | String | "" |
-| `upthere.customClientSecret` | String | "" |
-| `upthere.aviationStackApiKey` | String | "" |
+| Key | Type | Default | Storage |
+|-----|------|---------|---------|
+| `upthere.searchRadius` | Double | 200 | UserDefaults |
+| `upthere.refreshOption` | String | "often" | UserDefaults |
+| `upthere.customRefreshSeconds` | Double | 10 | UserDefaults |
+| `upthere.mapStyle` | String | "standard" | UserDefaults |
+| `upthere.altitudeUnit` | String | "meters" | UserDefaults |
+| `upthere.speedUnit` | String | "kmh" | UserDefaults |
+| `upthere.customClientId` | String | "" | Keychain |
+| `upthere.customClientSecret` | String | "" | Keychain |
+| `upthere.aviationStackApiKey` | String | "" | Keychain |
 
 ## Settings View Layout
 
@@ -265,7 +279,8 @@ The `UpThereViewModel` polls settings every 500ms via `observeSettingsChanges()`
 
 - Custom refresh seconds below 1 are clamped to 1
 - Changing credentials clears the cached OAuth2 token to force re-authentication
-- Settings are initialized from `UserDefaults` on app launch; missing keys use defaults
+- Settings are initialized from storage on app launch; missing keys use defaults
+- If the Keychain rejects a migrated credential, the old `UserDefaults` value is kept and migration is retried on next launch
 - The `AppSettings` singleton (`shared`) is created at the `@main` app root and injected through the view hierarchy
 - The `FlightService` stores `ResolvedCredentials` (a plain struct) rather than `AppSettings` directly to avoid `@MainActor` isolation conflicts
 - Unit preferences affect only the display layer (`FlightDetailView`), not the underlying data model
