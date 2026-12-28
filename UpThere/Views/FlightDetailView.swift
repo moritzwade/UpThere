@@ -180,7 +180,7 @@ struct FlightDetailView: View {
                     Image(systemName: "airplane")
                         .font(.system(size: 60))
                         .foregroundColor(.orange)
-                        .rotationEffect(.degrees(flight.trueTrack ?? 0))
+                        .rotationEffect(.degrees(flight.iconRotationDegrees))
                 }
                 
                 Text(flight.formattedCallsign)
@@ -344,7 +344,7 @@ struct FlightDetailView: View {
                         Image(systemName: "airplane")
                             .font(.title2)
                             .foregroundColor(.orange)
-                            .rotationEffect(.degrees(flight.trueTrack ?? 0))
+                            .rotationEffect(.degrees(flight.iconRotationDegrees))
                             .padding(8)
                             .background(Color.orange.opacity(0.3), in: Circle())
                             .overlay {
