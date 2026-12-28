@@ -85,6 +85,27 @@ struct Flight: Identifiable, Hashable {
     }
 }
 
+// MARK: - Search
+
+extension Flight {
+    /// Airline name from the local airline database, if the callsign belongs to a known airline
+    var airlineName: String? {
+        airlineDesignator.flatMap { AirlineDatabase.lookup(icao: $0)?.name }
+    }
+    
+    /// Whether the callsign or airline name contains the search text (ignoring case and diacritics).
+    /// Spaces are ignored when comparing callsigns, so "DLH 441" finds "DLH441".
+    /// An empty search text matches every flight.
+    func matches(searchText: String) -> Bool {
+        let query = searchText.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return true }
+        
+        let callsignQuery = query.replacingOccurrences(of: " ", with: "")
+        return formattedCallsign.localizedStandardContains(callsignQuery)
+            || airlineName?.localizedStandardContains(query) == true
+    }
+}
+
 /// Extension for creating Flight from OpenSky state array
 extension Flight {
     /// Create a Flight from OpenSky state array

@@ -31,7 +31,7 @@ struct FlightMapView: View {
                 }
                 
                 // Flight trails (polylines) - accumulated 5-minute trails
-                ForEach(Array(viewModel.trails.values)) { trail in
+                ForEach(viewModel.filteredTrails) { trail in
                     if trail.isValid {
                         let isSelected = viewModel.selectedFlight?.id == trail.id
                         MapPolyline(coordinates: trail.coordinates)
@@ -46,7 +46,7 @@ struct FlightMapView: View {
                 }
                 
                 // Flight markers
-                ForEach(viewModel.flights) { flight in
+                ForEach(viewModel.filteredFlights) { flight in
                     if let coordinate = flight.coordinate {
                         Annotation(flight.formattedCallsign, coordinate: coordinate) {
                             FlightAnnotationView(flight: flight, isSelected: viewModel.selectedFlight?.id == flight.id)

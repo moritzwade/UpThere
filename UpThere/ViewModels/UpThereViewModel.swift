@@ -10,6 +10,23 @@ class UpThereViewModel {
     // MARK: - Published State
     var flights: [Flight] = []
     var selectedFlight: Flight?
+    
+    /// Text to filter flights by callsign or airline name
+    var searchText = ""
+    
+    /// Flights matching the search text
+    var filteredFlights: [Flight] {
+        flights.filter { $0.matches(searchText: searchText) }
+    }
+    
+    /// Trails of the flights matching the search text
+    var filteredTrails: [FlightTrail] {
+        guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return Array(trails.values)
+        }
+        return filteredFlights.compactMap { trails[$0.id] }
+    }
+    
     var isLoading = false
     var errorMessage: String?
     var lastUpdateTime: Date?

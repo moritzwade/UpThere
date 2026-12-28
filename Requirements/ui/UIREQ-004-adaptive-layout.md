@@ -51,6 +51,7 @@ The application adapts its navigation structure based on the device's horizontal
 4. Flight detail sheet is presented consistently across both layouts
 5. Tracking lifecycle is managed at the root view level (start on appear, stop on disappear)
 6. The sidebar column width is constrained: min 300pt, ideal 350pt, max 400pt
+7. The settings button is shown in the navigation bar of both tabs (iPhone) and of the detail column (iPad)
 
 ## iPad Layout (Regular Size Class)
 
