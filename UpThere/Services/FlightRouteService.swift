@@ -55,7 +55,7 @@ actor FlightRouteService {
         }
         
         let url = try buildURL(for: callsign, apiKey: apiKey)
-        AppLogger.flightService.debug("Fetching route info: \(url.absoluteString, privacy: .public)")
+        AppLogger.flightService.debug("Fetching route info for \(callsign, privacy: .public)")
         
         let request = URLRequest(url: url)
         
