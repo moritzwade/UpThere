@@ -299,18 +299,35 @@ class UpThereViewModel {
         }
     }
     
+    /// Anonymous OpenSky data has a 10 s resolution, so shorter intervals only use up the daily limit
+    static let minimumAnonymousRefreshInterval: TimeInterval = 10
+    
+    /// The interval between automatic refreshes, or nil in manual mode
+    static func autoRefreshInterval(configured: TimeInterval?, isAuthenticated: Bool) -> TimeInterval? {
+        guard let configured else { return nil }
+        return isAuthenticated ? configured : max(configured, minimumAnonymousRefreshInterval)
+    }
+    
+    private var autoRefreshInterval: TimeInterval? {
+        Self.autoRefreshInterval(
+            configured: settings.effectiveRefreshInterval,
+            isAuthenticated: ResolvedCredentials.resolve(from: settings).isConfigured
+        )
+    }
+    
     private func startAutoRefresh() {
         stopAutoRefresh()
         
         // Manual mode: no auto-refresh
-        guard let interval = settings.effectiveRefreshInterval else {
+        guard let interval = autoRefreshInterval else {
             AppLogger.viewModel.info("Auto-refresh disabled (manual mode)")
             return
         }
         
         refreshTask = Task { [weak self] in
             guard let self = self else { return }
-            while !Task.isCancelled {
+            // Re-read the interval each time, since it depends on the credentials
+            while !Task.isCancelled, let interval = self.autoRefreshInterval {
                 try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
                 if !Task.isCancelled {
                     await self.refreshFlights()

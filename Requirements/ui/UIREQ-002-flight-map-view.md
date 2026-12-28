@@ -32,10 +32,10 @@ scenarios:
     when: User taps a flight annotation
     then: The flight detail sheet is presented for the selected flight
   - id: SC-011-06
-    name: Refresh on map camera change
+    name: Do not refresh on map camera change
     given: The map view is displayed
-    when: User finishes panning or zooming the map
-    then: Flights are refreshed for the new map region
+    when: User pans or zooms the map
+    then: No request is sent, because flights are always loaded around the user's location
   - id: SC-011-07
     name: Display error banner on map
     given: A flight fetch error occurs
@@ -61,7 +61,7 @@ The map view displays flights as interactive airplane annotations on an Apple Ma
 3. User location is shown as a blue circle (12pt) with a white 2pt stroke border
 4. Map controls include: `MapUserLocationButton`, `MapCompass`, `MapScaleView`
 5. Map camera centers on user location when first available (150,000m region)
-6. Flights are refreshed when the map camera changes (`.onEnd` frequency)
+6. Panning or zooming the map does not trigger a refresh
 7. A floating refresh button appears in the top-right corner
 8. An error banner appears at the bottom when `viewModel.errorMessage` is non-nil
 9. Selected flight annotation is visually highlighted

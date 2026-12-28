@@ -13,7 +13,7 @@ scenarios:
     then: Flights are automatically refreshed at the configured interval
   - id: SC-004-02
     name: Default refresh interval is 5 seconds
-    given: No custom refresh interval is configured
+    given: No custom refresh interval is configured and OpenSky credentials are set
     when: Auto-refresh is active
     then: Flights are fetched every 5 seconds
   - id: SC-004-03
@@ -31,6 +31,16 @@ scenarios:
     given: A flight fetch is currently in progress
     when: The auto-refresh timer fires
     then: The new refresh is skipped until the current fetch completes
+  - id: SC-004-06
+    name: Limit refresh rate without credentials
+    given: No OpenSky credentials are configured
+    when: The configured interval is shorter than 10 seconds
+    then: Flights are refreshed every 10 seconds
+  - id: SC-004-07
+    name: Pause while rate limited
+    given: OpenSky has answered with 429
+    when: A refresh is triggered before the retry time has passed
+    then: No request is sent and the rate limit error is shown
 ---
 
 # SYSREQ-004: Auto-Refresh
@@ -46,20 +56,21 @@ The application automatically refreshes flight data at a configurable interval. 
 ## Acceptance Criteria
 
 1. Auto-refresh is started by `startTracking()` and stopped by `stopTracking()`
-2. Default refresh interval is 5 seconds (`refreshInterval: TimeInterval = 5`)
-3. The refresh interval is configurable via `searchRadiusKm` property
+2. Default refresh interval is 5 seconds, or 10 seconds without OpenSky credentials (the resolution of anonymous data)
+3. The refresh interval is configurable in the settings (see SYSREQ-008)
 4. An immediate flight fetch is performed when tracking starts (before the first interval)
 5. The auto-refresh uses a cancellable `Task` loop with `Task.sleep`
 6. The refresh task is properly cancelled when `stopTracking()` is called
 7. Concurrent refreshes are prevented (guard `!isLoading` in `refreshFlights()`)
 8. The `lastUpdateTime` is updated on each successful refresh
+9. After a 429 response, `FlightService` sends no flight requests until the time given in `X-Rate-Limit-Retry-After-Seconds` has passed (60 seconds if missing)
 
 ## Auto-Refresh Loop Implementation
 
 ```swift
 refreshTask = Task { [weak self] in
-    while !Task.isCancelled {
-        try? await Task.sleep(nanoseconds: UInt64(self.refreshInterval * 1_000_000_000))
+    while !Task.isCancelled, let interval = self.autoRefreshInterval {
+        try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
         if !Task.isCancelled {
             await self.refreshFlights()
         }
