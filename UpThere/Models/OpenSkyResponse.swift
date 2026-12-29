@@ -64,61 +64,36 @@ enum OpenSkyError: Error, LocalizedError {
     }
 }
 
-/// Response from OpenSky Network historical states endpoint
-/// The response has the same shape as the live states endpoint: { time: Int, states: [[Any]] }
-struct OpenSkyHistoryResponse {
-    /// Unix timestamp of the request
-    let time: Int
+/// Response from the OpenSky Network `/tracks/all` endpoint
+/// `path` holds waypoints: [time, latitude, longitude, baro_altitude, true_track, on_ground]
+struct OpenSkyTrackResponse {
+    /// Raw waypoints from JSON
+    let path: [[Any]]
     
-    /// Raw states array from JSON
-    let states: [[Any]]?
-    
-    /// Convert to array of (date, longitude, latitude) tuples
+    /// Convert to array of (date, longitude, latitude) tuples, skipping waypoints without a position
     func toPositions() -> [(date: Date, longitude: Double, latitude: Double)] {
-        guard let states = states else { return [] }
-        
-        return states.compactMap { state -> (date: Date, longitude: Double, latitude: Double)? in
-            guard state.count >= 7,
-                  let lon = state[5] as? Double,
-                  let lat = state[6] as? Double else {
+        path.compactMap { waypoint in
+            guard waypoint.count >= 3,
+                  let time = waypoint[0] as? Double,
+                  let latitude = waypoint[1] as? Double,
+                  let longitude = waypoint[2] as? Double else {
                 return nil
             }
-            
-            // time_position is at index 3
-            if let timePosition = state[3] as? Int {
-                return (
-                    date: Date(timeIntervalSince1970: TimeInterval(timePosition)),
-                    longitude: lon,
-                    latitude: lat
-                )
-            }
-            
-            // Fall back to last_contact at index 4
-            if let lastContact = state[4] as? Int {
-                return (
-                    date: Date(timeIntervalSince1970: TimeInterval(lastContact)),
-                    longitude: lon,
-                    latitude: lat
-                )
-            }
-            
-            return nil
+            return (
+                date: Date(timeIntervalSince1970: time),
+                longitude: longitude,
+                latitude: latitude
+            )
         }
     }
     
     /// Parse from JSON data
-    static func parse(from data: Data) throws -> OpenSkyHistoryResponse {
+    static func parse(from data: Data) throws -> OpenSkyTrackResponse {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let time = json["time"] as? Int else {
+              json["icao24"] is String else {
             throw OpenSkyError.invalidResponse
         }
-        
-        var states: [[Any]]? = nil
-        if let rawStates = json["states"] as? [[Any]] {
-            states = rawStates
-        }
-        
-        return OpenSkyHistoryResponse(time: time, states: states)
+        return OpenSkyTrackResponse(path: json["path"] as? [[Any]] ?? [])
     }
 }
 
