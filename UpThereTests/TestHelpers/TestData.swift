@@ -89,23 +89,27 @@ enum TestData {
     
     // MARK: - Historical Flight Data
     
-    /// Valid historical flight history response
-    static let validHistoryResponse = """
+    /// Valid track response; times may be integers or floating point
+    static let validTrackResponse = """
     {
-        "time": 1704067200,
-        "states": [
-            ["3c6444", "UAL1234 ", "United States", 1704063600, 1704063600, -122.5000, 37.7000, 10000.0, false, 250.0, 180.0, 5.0, null, null, "1234", false, 0, 4],
-            ["3c6444", "UAL1234 ", "United States", 1704065400, 1704065400, -122.4500, 37.7400, 10500.0, false, 255.0, 182.0, 3.0, null, null, "1234", false, 0, 4],
-            ["3c6444", "UAL1234 ", "United States", 1704067200, 1704067200, -122.4194, 37.7749, 10000.0, false, 250.5, 180.0, 5.0, null, null, "1234", false, 0, 4]
+        "icao24": "3c6444",
+        "callsign": "UAL1234 ",
+        "startTime": 1.7040636E9,
+        "endTime": 1.7040672E9,
+        "path": [
+            [1704063600, 37.7000, -122.5000, 10000, 180, false],
+            [1.7040654E9, 37.7400, -122.4500, 10500, 182, false],
+            [1704066000, null, null, null, null, false],
+            [1704067200, 37.7749, -122.4194, 10000, 180, false]
         ]
     }
     """.data(using: .utf8)!
     
-    /// Historical response with no states
-    static let emptyHistoryResponse = """
+    /// Track response without waypoints
+    static let emptyTrackResponse = """
     {
-        "time": 1704067200,
-        "states": []
+        "icao24": "3c6444",
+        "path": []
     }
     """.data(using: .utf8)!
 }
