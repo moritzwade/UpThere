@@ -45,15 +45,15 @@ scenarios:
 The application displays recent flight paths/trajectories on the map for each aircraft. Trails are built using a hybrid approach:
 
 1. **Accumulated trails (client-side)**: For all visible flights, positions are accumulated from each 5-second refresh cycle. Only the last 5 minutes of positions are kept.
-2. **Complete historical trail (API)**: When a flight is selected, the full historical path is fetched from the OpenSky Network API (`/api/states/all` endpoint with `icao24`, `time`, and `endTime` parameters).
+2. **Complete historical trail (API)**: When a flight is selected, the full historical path is fetched from the OpenSky Network API (`/tracks/all` endpoint).
 
 This approach minimizes API calls — no extra calls are needed for regular trails, and only one call is made when a flight is selected.
 
 ## Source Files
 
 - `UpThere/Models/FlightTrail.swift` — Trail data model
-- `UpThere/Models/OpenSkyResponse.swift` — `OpenSkyHistoryResponse` parsing
-- `UpThere/Services/FlightService.swift` — `fetchFlightHistory(icao24:timeFrom:timeTo:)` method
+- `UpThere/Models/OpenSkyResponse.swift` — `OpenSkyTrackResponse` parsing
+- `UpThere/Services/FlightService.swift` — `fetchFlightHistory(icao24:)` method
 - `UpThere/ViewModels/UpThereViewModel.swift` — Trail accumulation, `selectedFlightTrail`, `fetchSelectedFlightTrail()`
 
 ## Acceptance Criteria
@@ -62,10 +62,10 @@ This approach minimizes API calls — no extra calls are needed for regular trai
 2. Trails accumulate positions on each `refreshFlights()` call without additional API calls
 3. Accumulated trails are trimmed to a rolling 5-minute window
 4. Trails for flights no longer in view are expired after 5 minutes
-5. Selecting a flight triggers a single API call to fetch complete historical data (last 24 hours)
-6. If the API call fails, the accumulated trail is used as a fallback
+5. Selecting a flight triggers a single API call to fetch the complete track of the current flight
+6. If the API call fails or returns no usable track, the accumulated trail is used as a fallback
 7. All trails are cleared when tracking is stopped
-8. The `OpenSkyHistoryResponse` is parsed from the same raw array format as the live states endpoint
+8. The `OpenSkyTrackResponse` is parsed from the `path` waypoints of the tracks endpoint
 9. The `FlightService.fetchFlightHistory` method handles auth, token refresh, rate limiting, and errors
 
 ## FlightTrail Model
@@ -98,15 +98,16 @@ This approach minimizes API calls — no extra calls are needed for regular trai
 
 ## OpenSky History API
 
-- Endpoint: `GET /api/states/all?icao24={id}&time={from}&endTime={to}`
-- Returns the same array format as `/states/all`
-- Requires authentication (OAuth2 Bearer token)
+- Endpoint: `GET /tracks/all?icao24={id}&time=0` (`time=0` returns the current flight)
+- Returns `path`, an array of `[time, latitude, longitude, baro_altitude, true_track, on_ground]`
+- Works with and without authentication
 - Subject to rate limiting (429)
-- Time range: up to 24 hours for free tier
+- Returns 404 when no track is available
 
 ## Edge Cases
 
 - Positions with invalid coordinates (outside -90/90 lat, -180/180 lon) are filtered out
 - Duplicate positions at the same timestamp are skipped
-- Empty history responses return an empty positions array
+- Empty tracks and 404 responses return an empty positions array
+- A response that arrives after the selection changed is discarded
 - Token expiration during history fetch triggers automatic refresh and retry
