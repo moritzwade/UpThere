@@ -27,6 +27,7 @@ struct ContentView: View {
                         isSidebarVisible: columnVisibility != .detailOnly
                     )
                     .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: 400)
+                    .searchable(text: $viewModel.searchText, prompt: searchPrompt)
                 } detail: {
                     FlightMapView(
                         viewModel: viewModel,
@@ -34,26 +35,45 @@ struct ContentView: View {
                         onFlightTapped: { viewModel.selectFlight($0) },
                         showDetail: $showDetail
                     )
+                    #if os(iOS)
+                    .toolbar { settingsToolbarItem }
+                    #endif
                 }
             } else {
                 // iPhone: Tab-based navigation
                 TabView {
-                    FlightMapView(
-                        viewModel: viewModel,
-                        settings: settings,
-                        onFlightTapped: { viewModel.selectFlight($0) },
-                        showDetail: $showDetail
-                    )
+                    NavigationStack {
+                        // The divider keeps the map from extending under the search field, which would be unreadable
+                        VStack(spacing: 0) {
+                            Divider()
+                            FlightMapView(
+                                viewModel: viewModel,
+                                settings: settings,
+                                onFlightTapped: { viewModel.selectFlight($0) },
+                                showDetail: $showDetail
+                            )
+                        }
+                        .searchable(text: $viewModel.searchText, prompt: searchPrompt)
+                        #if os(iOS)
+                        .toolbar { settingsToolbarItem }
+                        #endif
+                    }
                     .tabItem {
                         Label("Map", systemImage: "map")
                     }
                     
-                    FlightListView(
-                        viewModel: viewModel,
-                        settings: settings,
-                        onFlightTapped: { viewModel.selectFlight($0) },
-                        showDetail: $showDetail
-                    )
+                    NavigationStack {
+                        FlightListView(
+                            viewModel: viewModel,
+                            settings: settings,
+                            onFlightTapped: { viewModel.selectFlight($0) },
+                            showDetail: $showDetail
+                        )
+                        .searchable(text: $viewModel.searchText, prompt: searchPrompt)
+                        #if os(iOS)
+                        .toolbar { settingsToolbarItem }
+                        #endif
+                    }
                     .tabItem {
                         Label("Flights", systemImage: "airplane")
                     }
@@ -74,13 +94,20 @@ struct ContentView: View {
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(settings: settings)
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    isShowingSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
-                }
+        #if os(macOS)
+        .toolbar { settingsToolbarItem }
+        #endif
+    }
+    
+    private let searchPrompt = "Callsign or airline"
+    
+    // On iOS, toolbar items only show up inside a navigation container
+    private var settingsToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                isShowingSettings = true
+            } label: {
+                Label("Settings", systemImage: "gearshape")
             }
         }
     }

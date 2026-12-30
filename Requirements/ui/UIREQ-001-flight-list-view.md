@@ -62,7 +62,7 @@ The flight list view displays all detected flights in a scrollable list with sor
 4. Sort options: Callsign, Altitude, Distance (via toolbar menu)
 5. Current sort order is indicated with a checkmark in the menu
 6. Pull-to-refresh is supported via `.refreshable`
-7. Navigation title shows flight count: `"Flights (\(viewModel.flights.count))"`
+7. Navigation title shows the number of flights matching the search: `"Flights (\(viewModel.filteredFlights.count))"`
 8. Tapping a row triggers the `onFlightSelected` callback
 9. Empty state is shown when `flights.isEmpty && !isLoading`
 
@@ -98,4 +98,4 @@ The flight list view displays all detected flights in a scrollable list with sor
 - Altitude and speed labels are conditionally shown (hidden if nil)
 - Distance shows nil flights at the end of the sorted list
 - Sort order state is local to the view (`@State private var sortOrder`)
-- The list uses the raw `viewModel.flights.count` for the title, not the sorted count
+- If a search matches no flight, a "No Results" message is shown instead of the empty state (see UIREQ-006)

@@ -23,11 +23,11 @@ struct FlightListView: View {
         
         switch sortOrder {
         case .callsign:
-            return viewModel.flights.sorted { $0.callsign < $1.callsign }
+            return viewModel.filteredFlights.sorted { $0.callsign < $1.callsign }
         case .altitude:
-            return viewModel.flights.sorted { ($0.baroAltitude ?? 0) > ($1.baroAltitude ?? 0) }
+            return viewModel.filteredFlights.sorted { ($0.baroAltitude ?? 0) > ($1.baroAltitude ?? 0) }
         case .distance:
-            return viewModel.flights.sorted {
+            return viewModel.filteredFlights.sorted {
                 ($0.distanceKm(from: location) ?? .infinity) < ($1.distanceKm(from: location) ?? .infinity)
             }
         }
@@ -53,7 +53,7 @@ struct FlightListView: View {
         .refreshable {
             await viewModel.refreshFlights()
         }
-        .navigationTitle("Flights (\(viewModel.flights.count))")
+        .navigationTitle("Flights (\(viewModel.filteredFlights.count))")
         .toolbar {
             if isSidebarVisible {
                 ToolbarItem(placement: .primaryAction) {
@@ -62,8 +62,12 @@ struct FlightListView: View {
             }
         }
         .overlay {
-            if viewModel.flights.isEmpty && !viewModel.isLoading {
-                emptyStateView
+            if viewModel.flights.isEmpty {
+                if !viewModel.isLoading {
+                    emptyStateView
+                }
+            } else if viewModel.filteredFlights.isEmpty {
+                ContentUnavailableView.search(text: viewModel.searchText)
             }
         }
     }
