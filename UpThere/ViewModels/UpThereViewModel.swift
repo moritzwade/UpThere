@@ -185,18 +185,14 @@ class UpThereViewModel {
         }
         
         isLoadingTrail = true
+        defer { isLoadingTrail = false }
         AppLogger.viewModel.debug("Fetching complete trail for \(flight.id, privacy: .public)")
         
         do {
-            // Fetch last 24 hours of history (OpenSky free tier limit)
-            let timeTo = Int(Date().timeIntervalSince1970)
-            let timeFrom = timeTo - (24 * 3600) // 24 hours ago
+            let positions = try await flightService.fetchFlightHistory(icao24: flight.id)
             
-            let positions = try await flightService.fetchFlightHistory(
-                icao24: flight.id,
-                timeFrom: timeFrom,
-                timeTo: timeTo
-            )
+            // The selection may have changed while waiting for the response
+            guard selectedFlight?.id == flight.id else { return }
             
             let trailPositions = positions.compactMap { pos -> (date: Date, coordinate: CLLocationCoordinate2D)? in
                 guard pos.latitude >= -90 && pos.latitude <= 90,
@@ -211,18 +207,18 @@ class UpThereViewModel {
             
             var trail = FlightTrail(icao24: flight.id)
             trail.setCompleteHistory(positions: trailPositions)
-            selectedFlightTrail = trail
+            // Without a usable track, fall back to the accumulated trail
+            selectedFlightTrail = trail.isValid ? trail : trails[flight.id]
             
             AppLogger.viewModel.debug("Fetched \(trailPositions.count, privacy: .public) positions for selected flight trail")
         } catch {
             AppLogger.viewModel.error("Failed to fetch flight trail: \(error.localizedDescription, privacy: .public)")
+            guard selectedFlight?.id == flight.id else { return }
             // Fall back to accumulated trail
             if let accumulatedTrail = trails[flight.id] {
                 selectedFlightTrail = accumulatedTrail
             }
         }
-        
-        isLoadingTrail = false
     }
     
     /// Select a flight to show details (toggle: tap same flight to deselect)
@@ -236,6 +232,7 @@ class UpThereViewModel {
         } else if let flight = flight {
             // Selecting a new flight
             selectedFlight = flight
+            selectedFlightTrail = nil
             selectedFlightRoute = nil
             Task {
                 await fetchSelectedFlightTrail()

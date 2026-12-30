@@ -23,7 +23,7 @@ scenarios:
     then: Flight objects are correctly created from the raw data
   - id: SC-023-04
     name: CI runs tests on push and PR
-    given: Code is pushed to main/master or a PR is opened
+    given: Code is pushed to main or a PR is opened
     when: The GitHub Actions workflow triggers
     then: Tests are run on both iOS and macOS targets
 ---
@@ -87,10 +87,10 @@ Provides pre-built JSON fixtures for:
 
 | Property | Value |
 |----------|-------|
-| Trigger | Push to main/master, PR to main/master |
-| Runner | `macos-latest` |
-| Platforms | iOS (iPhone 17 simulator), macOS (arm64) |
-| Code signing | Disabled (`CODE_SIGN_IDENTITY=""`) |
+| Trigger | Push to main, PR to main, manual |
+| Runner | `macos-26-intel` |
+| Platforms | iOS (first iPhone of the newest installed simulator runtime), macOS |
+| Code signing | Disabled (`CODE_SIGNING_ALLOWED=NO`) |
 
 ## Testing Conventions
 
