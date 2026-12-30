@@ -19,7 +19,8 @@ jobs:
   # The ruleset on main requires the checks "test (iOS, UpThere)" and "test (macOS, UpThereMac)".
   # Renaming this job or changing the matrix values changes those names and blocks merging.
   test:
-    runs-on: macos-latest
+    # Intel, because arm64 runners (macos-latest) are often not available in time
+    runs-on: macos-26-intel
     timeout-minutes: 30
     strategy:
       fail-fast: false

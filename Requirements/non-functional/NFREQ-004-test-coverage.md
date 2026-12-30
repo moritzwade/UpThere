@@ -88,7 +88,7 @@ Provides pre-built JSON fixtures for:
 | Property | Value |
 |----------|-------|
 | Trigger | Push to main, PR to main, manual |
-| Runner | `macos-latest` |
+| Runner | `macos-26-intel` |
 | Platforms | iOS (first iPhone of the newest installed simulator runtime), macOS |
 | Code signing | Disabled (`CODE_SIGNING_ALLOWED=NO`) |
 
