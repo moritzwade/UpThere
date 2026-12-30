@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
-    branches: [main, master]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The master ruleset requires the checks "test (iOS, UpThere)" and "test (macOS, UpThereMac)".
+  # The ruleset on main requires the checks "test (iOS, UpThere)" and "test (macOS, UpThereMac)".
   # Renaming this job or changing the matrix values changes those names and blocks merging.
   test:
     runs-on: macos-latest
