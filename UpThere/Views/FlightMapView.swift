@@ -66,12 +66,6 @@ struct FlightMapView: View {
             .mapControls {
                 MapScaleView()
             }
-            .onMapCameraChange(frequency: .onEnd) { _ in
-                // Refresh flights when user pans/zooms the map
-                Task {
-                    await viewModel.refreshFlights()
-                }
-            }
             
             // All buttons share one stack, so the native map buttons can't overlap the custom ones
             VStack {

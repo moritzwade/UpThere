@@ -182,6 +182,54 @@ struct FlightServiceTests {
         }
     }
     
+    // MARK: - Rate Limit Backoff
+    
+    @Test
+    func testNoRequestsWhileRateLimited() async throws {
+        var requestCount = 0
+        let session = createMockSession { request in
+            requestCount += 1
+            let headers = ["X-Rate-Limit-Retry-After-Seconds": "120"]
+            let response = HTTPURLResponse(url: request.url!, statusCode: 429, httpVersion: nil, headerFields: headers)!
+            return (response, Data())
+        }
+        let anonymous = ResolvedCredentials(clientId: nil, clientSecret: nil, sourceDescription: "test")
+        let service = FlightService(credentials: anonymous, session: session)
+        
+        for _ in 1...3 {
+            await #expect(throws: OpenSkyError.self) {
+                try await service.fetchFlights(in: boundingBox)
+            }
+        }
+        
+        #expect(requestCount == 1)
+    }
+    
+    @Test
+    func testRequestsResumeAfterRetryDelay() async throws {
+        var requestCount = 0
+        let session = createMockSession { request in
+            requestCount += 1
+            let isFirst = requestCount == 1
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: isFirst ? 429 : 200,
+                httpVersion: nil,
+                headerFields: isFirst ? ["X-Rate-Limit-Retry-After-Seconds": "0"] : nil
+            )!
+            return (response, TestData.validResponseWithMultipleFlights)
+        }
+        let anonymous = ResolvedCredentials(clientId: nil, clientSecret: nil, sourceDescription: "test")
+        let service = FlightService(credentials: anonymous, session: session)
+        
+        await #expect(throws: OpenSkyError.self) {
+            try await service.fetchFlights(in: boundingBox)
+        }
+        let flights = try await service.fetchFlights(in: boundingBox)
+        
+        #expect(flights.count == 3)
+    }
+    
     // MARK: - Network Errors
     
     @Test

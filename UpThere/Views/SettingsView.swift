@@ -69,6 +69,12 @@ struct SettingsView: View {
                 }
             }
 
+            if settings.refreshOption != .manual && !ResolvedCredentials.resolve(from: settings).isConfigured {
+                Label("Without an OpenSky account, flights refresh at most every 10 s and the daily limit is reached sooner", systemImage: "info.circle")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             if settings.refreshOption == .manual {
                 Label("Tap the refresh button on the map to update manually", systemImage: "hand.tap")
                     .font(.caption)
