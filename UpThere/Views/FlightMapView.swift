@@ -13,10 +13,11 @@ struct FlightMapView: View {
     
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var hasInitialLocationSet = false
+    @Namespace private var mapScope
     
     var body: some View {
         ZStack {
-            Map(position: $cameraPosition) {
+            Map(position: $cameraPosition, scope: mapScope) {
                 // User location
                 if let location = viewModel.userLocation {
                     Annotation("You", coordinate: location.coordinate) {
@@ -63,12 +64,10 @@ struct FlightMapView: View {
             }
             .mapStyle(settings.mapStyle.mapStyle)
             .mapControls {
-                MapUserLocationButton()
-                MapCompass()
                 MapScaleView()
             }
             
-            // Overlay controls - positioned to not overlap with map controls
+            // All buttons share one stack, so the native map buttons can't overlap the custom ones
             VStack {
                 HStack {
                     Spacer()
@@ -78,7 +77,10 @@ struct FlightMapView: View {
                             detailsButton
                         }
                         refreshButton
+                        MapUserLocationButton(scope: mapScope)
+                        MapCompass(scope: mapScope)
                     }
+                    .buttonBorderShape(.circle)
                 }
                 Spacer()
                 if let error = viewModel.errorMessage {
@@ -87,6 +89,7 @@ struct FlightMapView: View {
             }
             .padding()
         }
+        .mapScope(mapScope)
         .navigationTitle("Flights")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
