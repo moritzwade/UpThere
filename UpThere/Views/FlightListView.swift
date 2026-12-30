@@ -117,7 +117,7 @@ struct FlightRowView: View {
             Image(systemName: "airplane")
                 .font(.title2)
                 .foregroundColor(.orange)
-                .rotationEffect(.degrees(flight.trueTrack ?? 0))
+                .rotationEffect(.degrees(flight.iconRotationDegrees))
                 .frame(width: 40)
             
             // Selection indicator (info button for selected flights)

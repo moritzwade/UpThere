@@ -54,6 +54,12 @@ xcodebuild -project UpThere.xcodeproj -target UpThere -sdk iphonesimulator -conf
 open build/Debug/UpThere.app
 ```
 
+## Development
+
+Run `scripts/check-local.sh` before every push. It runs all tests for iOS and macOS.
+Rules for contributors and AI agents are in [AGENTS.md](AGENTS.md), and commands for the
+simulator and logs in [docs/development.md](docs/development.md).
+
 ## Requirements
 
 System, platform, and runtime requirements are documented in [`Requirements/`](Requirements/README.md) as Markdown files with structured YAML frontmatter. Each requirement includes Given/When/Then test scenarios for future automated test generation.
