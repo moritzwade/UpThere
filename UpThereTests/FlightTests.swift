@@ -217,6 +217,15 @@ struct FlightTests {
         #expect(flight.airlineDesignator == nil)
     }
     
+    // MARK: - Icon Rotation Tests
+    
+    @Test(arguments: [(0.0, -90.0), (90.0, 0.0), (180.0, 90.0), (270.0, 180.0)])
+    func testIconRotationCorrectsForEastFacingSymbol(track: Double, rotation: Double) {
+        let flight = Flight(from: createValidState(trueTrack: track), lastUpdate: Date())!
+        
+        #expect(flight.iconRotationDegrees == rotation)
+    }
+    
     // MARK: - Helper
     
     private func createValidState(

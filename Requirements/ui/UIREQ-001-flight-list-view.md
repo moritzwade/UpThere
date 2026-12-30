@@ -70,7 +70,7 @@ The flight list view displays all detected flights in a scrollable list with sor
 
 | Element | Position | Details |
 |---------|----------|---------|
-| Airplane icon | Left | Orange, rotated by `trueTrack`, 40pt fixed width |
+| Airplane icon | Left | Orange, rotated by `iconRotationDegrees`, 40pt fixed width |
 | Callsign | Center-left | Headline, bold, trimmed and uppercased |
 | Altitude | Center-left | Caption, secondary color, format: "X ft" |
 | Speed | Center-left | Caption, secondary color, format: "X kts" |
