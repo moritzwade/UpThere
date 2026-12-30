@@ -97,6 +97,7 @@ Scenarios are structured for future automated UI test generation. Each scenario 
 | [UIREQ-003](ui/UIREQ-003-flight-detail-view.md) | Flight Detail View | medium | implemented |
 | [UIREQ-004](ui/UIREQ-004-adaptive-layout.md) | Adaptive Layout | medium | implemented |
 | [UIREQ-005](ui/UIREQ-005-flight-selection.md) | Flight Selection | high | implemented |
+| [UIREQ-006](ui/UIREQ-006-flight-search.md) | Flight Search | medium | implemented |
 
 ### Non-Functional Requirements (NFREQ-*)
 
