@@ -167,7 +167,8 @@ xcodebuild -project UpThere.xcodeproj -scheme UpThereMac \
 
 ## CI
 
-- GitHub Actions tests iOS and macOS on pull requests to `main` and on pushes to `main`.
+- GitHub Actions tests iOS and macOS on pull requests to `main`, not again after merging.
+  Drafts run nothing. PRs that only change documentation or scripts pass without testing.
 - In a stack, CI runs for every PR once it is linked, but linking alone starts no run.
   Open the PRs as drafts, link them, then mark them ready.
 - `main` requires the checks `test (iOS, UpThere)` and `test (macOS, UpThereMac)`. Renaming
