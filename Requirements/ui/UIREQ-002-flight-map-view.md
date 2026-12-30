@@ -41,6 +41,11 @@ scenarios:
     given: A flight fetch error occurs
     when: The error is set on the view model
     then: An orange error banner appears at the bottom of the map
+  - id: SC-011-08
+    name: Map buttons do not overlap
+    given: The map view is displayed and a flight is selected
+    when: User looks at the map buttons
+    then: The details, refresh and user location buttons are stacked without overlapping
 ---
 
 # UIREQ-002: Flight Map View
@@ -59,7 +64,7 @@ The map view displays flights as interactive airplane annotations on an Apple Ma
 1. Flights with valid coordinates are displayed as `Annotation` views on the map
 2. Each annotation shows an airplane icon rotated to point along the flight's `trueTrack` (`Flight.iconRotationDegrees`, which corrects for the symbol pointing east by default)
 3. User location is shown as a blue circle (12pt) with a white 2pt stroke border
-4. Map controls include: `MapUserLocationButton`, `MapCompass`, `MapScaleView`
+4. Map controls include: `MapUserLocationButton`, `MapCompass`, `MapScaleView`; the location button and compass are placed in the same stack as the custom buttons via a shared map scope
 5. Map camera centers on user location when first available (150,000m region)
 6. Panning or zooming the map does not trigger a refresh
 7. A floating refresh button appears in the top-right corner
@@ -77,9 +82,9 @@ The map view displays flights as interactive airplane annotations on an Apple Ma
 
 ```
 ┌─────────────────────────────┐
-│                    [Refresh]│  ← Top-right, offset (20, 40)
-│                             │
-│                             │
+│                    [Details]│  ← Top-right stack, details only
+│                    [Refresh]│    when a flight is selected
+│                   [Location]│
 │                             │
 │                             │
 │  [Error Banner]             │  ← Bottom, full-width
@@ -109,5 +114,5 @@ The map view displays flights as interactive airplane annotations on an Apple Ma
 - Flights without valid coordinates are not displayed on the map
 - The initial camera center only happens once (`hasInitialLocationSet` flag)
 - The navigation title is "Flights" with `.inline` display mode on iOS
-- Map controls are built-in MapKit components (not custom overlays)
+- The location button and compass are built-in MapKit components placed in the overlay stack; the compass only appears when the map is rotated
 - The `FlightSelectionHandler` callback is used for both annotation taps and list selection
