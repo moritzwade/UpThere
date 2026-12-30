@@ -75,7 +75,11 @@ class UpThereViewModel {
     }
     
     // MARK: - Private
+    private var startTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
+    
+    /// Whether the first request is still held back because the location is unknown
+    private var isWaitingForLocation = false
     private var settingsObserverTask: Task<Void, Never>?
     
     // MARK: - Initialization
@@ -94,15 +98,30 @@ class UpThereViewModel {
         AppLogger.viewModel.info("Starting flight tracking")
         locationService.startUpdating()
         observeSettingsChanges()
-        startAutoRefresh()
-        Task {
-            await refreshFlights()
+        
+        // Without the location, the first request would load flights around the default location
+        startTask?.cancel()
+        isWaitingForLocation = true
+        startTask = Task {
+            await Self.waitForLocation(
+                location: { self.userLocation },
+                status: { self.locationStatus }
+            )
+            guard !Task.isCancelled else { return }
+            isWaitingForLocation = false
+            startAutoRefresh()
+            Task {
+                await refreshFlights()
+            }
         }
     }
     
     /// Stop tracking flights
     func stopTracking() {
         AppLogger.viewModel.info("Stopping flight tracking")
+        startTask?.cancel()
+        startTask = nil
+        isWaitingForLocation = false
         stopAutoRefresh()
         settingsObserverTask?.cancel()
         settingsObserverTask = nil
@@ -115,6 +134,10 @@ class UpThereViewModel {
     /// Manual refresh
     func refreshFlights() async {
         guard !isLoading else { return }
+        guard !isWaitingForLocation else {
+            AppLogger.viewModel.debug("Refresh skipped, still waiting for the location")
+            return
+        }
         
         isLoading = true
         errorMessage = nil
@@ -312,18 +335,65 @@ class UpThereViewModel {
         }
     }
     
+    /// Anonymous OpenSky data has a 10 s resolution, so shorter intervals only use up the daily limit
+    static let minimumAnonymousRefreshInterval: TimeInterval = 10
+    
+    /// The interval between automatic refreshes, or nil in manual mode
+    static func autoRefreshInterval(configured: TimeInterval?, isAuthenticated: Bool) -> TimeInterval? {
+        guard let configured else { return nil }
+        return isAuthenticated ? configured : max(configured, minimumAnonymousRefreshInterval)
+    }
+    
+    private var autoRefreshInterval: TimeInterval? {
+        Self.autoRefreshInterval(
+            configured: settings.effectiveRefreshInterval,
+            isAuthenticated: ResolvedCredentials.resolve(from: settings).isConfigured
+        )
+    }
+    
+    /// Wait until the location is known.
+    /// Gives up if access is denied, or if no location arrives within the timeout after access was granted.
+    /// The time the user takes to answer the permission dialog does not count.
+    static func waitForLocation(
+        timeout: Duration = .seconds(10),
+        pollInterval: Duration = .milliseconds(100),
+        location: () -> CLLocation?,
+        status: () -> CLAuthorizationStatus
+    ) async {
+        let clock = ContinuousClock()
+        var deadline = clock.now + timeout
+        
+        while !Task.isCancelled, location() == nil {
+            let currentStatus = status()
+            if currentStatus == .notDetermined {
+                deadline = clock.now + timeout
+            } else if !currentStatus.isAuthorized {
+                AppLogger.viewModel.warning("Not waiting for the location: \(currentStatus.displayName, privacy: .public)")
+                return
+            } else if clock.now >= deadline {
+                AppLogger.viewModel.warning("No location received in time")
+                return
+            }
+            try? await Task.sleep(for: pollInterval)
+        }
+    }
+    
     private func startAutoRefresh() {
         stopAutoRefresh()
         
+        // Started once the location is known
+        guard !isWaitingForLocation else { return }
+        
         // Manual mode: no auto-refresh
-        guard let interval = settings.effectiveRefreshInterval else {
+        guard let interval = autoRefreshInterval else {
             AppLogger.viewModel.info("Auto-refresh disabled (manual mode)")
             return
         }
         
         refreshTask = Task { [weak self] in
             guard let self = self else { return }
-            while !Task.isCancelled {
+            // Re-read the interval each time, since it depends on the credentials
+            while !Task.isCancelled, let interval = self.autoRefreshInterval {
                 try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
                 if !Task.isCancelled {
                     await self.refreshFlights()

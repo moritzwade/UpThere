@@ -67,12 +67,6 @@ struct FlightMapView: View {
                 MapCompass()
                 MapScaleView()
             }
-            .onMapCameraChange(frequency: .onEnd) { _ in
-                // Refresh flights when user pans/zooms the map
-                Task {
-                    await viewModel.refreshFlights()
-                }
-            }
             
             // Overlay controls - positioned to not overlap with map controls
             VStack {

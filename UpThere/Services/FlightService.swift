@@ -13,6 +13,12 @@ actor FlightService {
     // Track which credential source was last used (for logging)
     private var lastCredentialSource: String?
     
+    // Set after a 429 response: no requests are sent for this client until the date has passed
+    private var rateLimit: (clientId: String?, until: Date)?
+    
+    /// Wait time after a 429 response that doesn't say when to retry
+    private static let defaultRetryDelay: TimeInterval = 60
+    
     private let decoder = JSONDecoder()
     
     /// Initializer for production use
@@ -51,6 +57,10 @@ actor FlightService {
     /// Fetch all flights within a bounding box
     func fetchFlights(in boundingBox: BoundingBox) async throws -> [Flight] {
         logCredentialSource(credentials.sourceDescription)
+        if let rateLimit, rateLimit.clientId == credentials.clientId, Date() < rateLimit.until {
+            AppLogger.flightService.debug("Still rate limited, skipping request")
+            throw OpenSkyError.rateLimited
+        }
         let url = try buildURL(for: boundingBox)
         AppLogger.flightService.debug("Fetching flights: \(url.absoluteString, privacy: .public)")
         var request = URLRequest(url: url)
@@ -87,7 +97,10 @@ actor FlightService {
                 }
                 throw OpenSkyError.unauthorized
             case 429:
-                AppLogger.flightService.warning("Rate limited by OpenSky API (429)")
+                let retryDelay = httpResponse.value(forHTTPHeaderField: "X-Rate-Limit-Retry-After-Seconds")
+                    .flatMap(TimeInterval.init) ?? Self.defaultRetryDelay
+                rateLimit = (credentials.clientId, Date().addingTimeInterval(retryDelay))
+                AppLogger.flightService.warning("Rate limited by OpenSky API (429), pausing for \(retryDelay, privacy: .public)s")
                 throw OpenSkyError.rateLimited
             default:
                 // Try to extract error message from response
