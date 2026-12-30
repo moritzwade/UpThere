@@ -28,7 +28,7 @@ Different from the shared rules below:
   date with `main`.
 - **Labels** are `enhancement`, `bug`, `technical` and `documentation`.
 
-<!-- shared-rules:start version=2 modules=parallel-agents,ui checksum=b954a6028a0c -->
+<!-- shared-rules:start version=3 modules=parallel-agents,ui checksum=be361d52f298 -->
 <!-- Managed by the setup-repo skill. Change these rules in the agent-scaffolding repo,
      not here. Project rules win where the two differ. -->
 
@@ -55,6 +55,10 @@ Different from the shared rules below:
    another document describes updates it in the same PR.
 9. If a decision is ambiguous, needs an account or needs a secret, **ask the
    user** instead of guessing.
+10. **Log enough to find a bug from the log alone**, for people and for agents. Log
+    important decisions, state changes and every error, with a level and the context
+    needed to understand them. Detailed output can be turned on, and the log can be read
+    from the command line. Never drop an error silently, and never log personal data.
 
 ## Asking the user
 
@@ -71,14 +75,21 @@ Different from the shared rules below:
 - Use the `gh` CLI for all GitHub operations.
 - Branch from current `origin/main`, name like `feat/…` or `fix/…`.
   If your tool already created a branch for the session, keep its name.
-- Commit messages and PR titles: `<gitmoji> <verb-based title>`, for example
-  `✨ Add search by name`.
+- Commit messages: `<gitmoji> <verb-based title>`, for example `✨ Add search by name`.
+- PR titles look the same and end with the issue: `✨ Add search by name (#12)`. Leave
+  the number out only if there is no issue.
 - Every feature or bug has an issue with a label (`feature`, `bug`, `later`) and
   short acceptance criteria as a checklist.
 - PRs are small and cover one issue each. The body contains `Closes #n`, or
   `Refs #n` while an acceptance criterion is open.
 - Several issues in one instruction mean several open PRs, not merges. Branch each
   from `main`, or stack them when they build on each other, then stop for review.
+- PRs that build on each other become one GitHub stack, so that the user can merge all
+  of them with one click. Base each PR on the branch below it, link them from bottom to
+  top, then mark every one ready, so that CI runs for all:
+  `gh api repos/<owner>/<repo>/stacks -F 'pull_requests[]=12' -F 'pull_requests[]=13'`.
+  Add later PRs with `…/stacks/<number>/add`. If GitHub asks for a rebase of the stack,
+  tell the user to click "Rebase stack".
 - PRs are merged with a merge commit. Head branches are deleted on merge.
 - **Run `scripts/check-local.sh` before every push.** Fix failures, or name them in
   the PR if your change did not cause them.
@@ -158,8 +169,9 @@ xcodebuild -project UpThere.xcodeproj -scheme UpThereMac \
 
 - GitHub Actions tests iOS and macOS on pull requests to `main`, not again after merging.
   Drafts run nothing. PRs that only change documentation or scripts pass without testing.
-  Stacked PRs get no CI until their base changes to `main`.
+- In a stack, CI runs for every PR once it is linked, but linking alone starts no run.
+  Open the PRs as drafts, link them, then mark them ready.
 - `main` requires the checks `test (iOS, UpThere)` and `test (macOS, UpThereMac)`. Renaming
   the job or its matrix values blocks merging.
-- macOS runners are scarce. Push when the work is complete, and update only the PR that is
-  merged next. A check that was cancelled while waiting needs a re-run, not a fix.
+- macOS runners are scarce. Push when the work is complete. Outside a stack, update only the
+  PR that is merged next. A check that was cancelled while waiting needs a re-run, not a fix.
