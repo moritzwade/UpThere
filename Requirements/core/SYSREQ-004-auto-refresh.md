@@ -22,10 +22,10 @@ scenarios:
     when: The user stops flight tracking
     then: The auto-refresh loop is cancelled and no further requests are made
   - id: SC-004-04
-    name: Perform immediate fetch on start
+    name: Fetch as soon as the location is known
     given: User has just started flight tracking
-    when: Tracking begins
-    then: An immediate flight fetch is performed before the first interval wait
+    when: The location becomes known, access is denied, or no location arrives within 10 seconds
+    then: Flights are fetched before the first interval wait
   - id: SC-004-05
     name: Skip refresh if already loading
     given: A flight fetch is currently in progress
@@ -47,7 +47,7 @@ scenarios:
 
 ## Description
 
-The application automatically refreshes flight data at a configurable interval. The auto-refresh loop starts when tracking begins and stops cleanly when tracking ends. An immediate fetch is performed on start, followed by periodic fetches.
+The application automatically refreshes flight data at a configurable interval. The auto-refresh loop starts when tracking begins and stops cleanly when tracking ends. The first fetch waits for the location, so that it loads the right area. Periodic fetches follow.
 
 ## Source Files
 
@@ -58,7 +58,7 @@ The application automatically refreshes flight data at a configurable interval. 
 1. Auto-refresh is started by `startTracking()` and stopped by `stopTracking()`
 2. Default refresh interval is 5 seconds, or 10 seconds without OpenSky credentials (the resolution of anonymous data)
 3. The refresh interval is configurable in the settings (see SYSREQ-008)
-4. An immediate flight fetch is performed when tracking starts (before the first interval)
+4. The first flight fetch is performed as soon as the location is known, also in manual mode. If access is denied, or no location arrives within 10 seconds after access was granted, the default location is used (see SYSREQ-002). No flights are fetched before that
 5. The auto-refresh uses a cancellable `Task` loop with `Task.sleep`
 6. The refresh task is properly cancelled when `stopTracking()` is called
 7. Concurrent refreshes are prevented (guard `!isLoading` in `refreshFlights()`)
@@ -84,11 +84,11 @@ The loop checks `Task.isCancelled` both before sleeping and after waking to ensu
 
 ```
 [startTracking()]
-  → startAutoRefresh() → immediate fetch → sleep(interval) → fetch → sleep(interval) → ...
   → startUpdatingLocation()
+  → waitForLocation() → startAutoRefresh() → fetch → sleep(interval) → fetch → sleep(interval) → ...
 
 [stopTracking()]
-  → stopAutoRefresh() → cancel task → stopUpdatingLocation()
+  → cancel waiting → stopAutoRefresh() → cancel task → stopUpdatingLocation()
 ```
 
 ## Edge Cases
