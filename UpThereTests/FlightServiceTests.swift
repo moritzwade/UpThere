@@ -275,14 +275,14 @@ struct FlightServiceTests {
                 return (response, tokenResponse)
             } else {
                 let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-                return (response, TestData.validHistoryResponse)
+                return (response, TestData.validTrackResponse)
             }
         }
         
         let credentials = makeCredentials(clientId: "test", clientSecret: "test")
         let service = FlightService(credentials: credentials, session: session)
         
-        let positions = try await service.fetchFlightHistory(icao24: "3c6444", timeFrom: 1704063600, timeTo: 1704067200)
+        let positions = try await service.fetchFlightHistory(icao24: "3c6444")
         
         #expect(positions.count == 3)
         #expect(positions[0].latitude == 37.7000)
@@ -301,14 +301,14 @@ struct FlightServiceTests {
                 return (response, tokenResponse)
             } else {
                 let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-                return (response, TestData.emptyHistoryResponse)
+                return (response, TestData.emptyTrackResponse)
             }
         }
         
         let credentials = makeCredentials(clientId: "test", clientSecret: "test")
         let service = FlightService(credentials: credentials, session: session)
         
-        let positions = try await service.fetchFlightHistory(icao24: "3c6444", timeFrom: 1704063600, timeTo: 1704067200)
+        let positions = try await service.fetchFlightHistory(icao24: "3c6444")
         
         #expect(positions.isEmpty)
     }
@@ -332,10 +332,40 @@ struct FlightServiceTests {
         let service = FlightService(credentials: credentials, session: session)
         
         do {
-            _ = try await service.fetchFlightHistory(icao24: "3c6444", timeFrom: 1704063600, timeTo: 1704067200)
+            _ = try await service.fetchFlightHistory(icao24: "3c6444")
             #expect(Bool(false), "Should have thrown rate limit error")
         } catch {
             #expect(error is OpenSkyError)
         }
+    }
+    
+    @Test
+    func testFetchFlightHistoryRequestURL() async throws {
+        var requestedURL: URL?
+        let session = createMockSession { request in
+            requestedURL = request.url
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, TestData.validTrackResponse)
+        }
+        let credentials = ResolvedCredentials(clientId: nil, clientSecret: nil, sourceDescription: "test")
+        let service = FlightService(credentials: credentials, session: session)
+        
+        _ = try await service.fetchFlightHistory(icao24: "3c6444")
+        
+        #expect(requestedURL?.absoluteString == "https://opensky-network.org/api/tracks/all?icao24=3c6444&time=0")
+    }
+    
+    @Test
+    func testFetchFlightHistoryNotFoundReturnsEmpty() async throws {
+        let session = createMockSession { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!
+            return (response, Data())
+        }
+        let credentials = ResolvedCredentials(clientId: nil, clientSecret: nil, sourceDescription: "test")
+        let service = FlightService(credentials: credentials, session: session)
+        
+        let positions = try await service.fetchFlightHistory(icao24: "3c6444")
+        
+        #expect(positions.isEmpty)
     }
 }
