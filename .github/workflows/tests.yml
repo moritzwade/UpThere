@@ -2,14 +2,28 @@ name: Tests
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
-    branches: [main, master]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only test the latest commit of each branch
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  # The ruleset on main requires the checks "test (iOS, UpThere)" and "test (macOS, UpThereMac)".
+  # Renaming this job or changing the matrix values changes those names and blocks merging.
   test:
-    runs-on: macos-latest
+    # Intel, because arm64 runners (macos-latest) are often not available in time
+    runs-on: macos-26-intel
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
         include:
           - platform: iOS
@@ -26,25 +40,29 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: List available iOS simulators
-        if: matrix.platform == 'iOS'
-        run: xcrun simctl list devices available | grep -E "iPhone|iPad"
-
-      - name: Run ${{ matrix.platform }} Tests
+      - name: Select test destination
         run: |
-          if [ "${{ matrix.platform }}" = "iOS" ]; then
-           xcodebuild test \
-               -project UpThere.xcodeproj \
-               -scheme ${{ matrix.scheme }} \
-               -destination 'platform=iOS Simulator,name=iPhone 17' \
-               CODE_SIGN_IDENTITY="" \
-               CODE_SIGNING_REQUIRED=NO \
-               CODE_SIGNING_ALLOWED=NO
-          else
-            xcodebuild test \
-              -project UpThere.xcodeproj \
-              -scheme ${{ matrix.scheme }} \
-              CODE_SIGN_IDENTITY="" \
-              CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGNING_ALLOWED=NO
+          if [ "${{ matrix.platform }}" = "macOS" ]; then
+            echo "DESTINATION=platform=macOS" >> "$GITHUB_ENV"
+            exit 0
           fi
+          # Use the first iPhone of the newest installed iOS runtime
+          udid=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[]
+              | select(.key | contains("SimRuntime.iOS-"))
+              | {version: (.key | split("iOS-")[1] | split("-") | map(tonumber)), devices: .value}]
+            | sort_by(.version) | reverse
+            | [.[].devices[] | select(.name | startswith("iPhone"))][0].udid // empty')
+          if [ -z "$udid" ]; then
+            echo "::error::No iPhone simulator available"
+            exit 1
+          fi
+          echo "DESTINATION=platform=iOS Simulator,id=$udid" >> "$GITHUB_ENV"
+
+      - name: Run tests
+        run: |
+          xcodebuild test \
+            -project UpThere.xcodeproj \
+            -scheme ${{ matrix.scheme }} \
+            -destination "$DESTINATION" \
+            CODE_SIGNING_ALLOWED=NO

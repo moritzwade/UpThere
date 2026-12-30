@@ -1,80 +1,30 @@
-# OpenCode Agent Instructions
+# Agent Instructions
 
-You are a coding assistant with FULL access to the user's file system and terminal through tools.
+Instructions for coding agents working on UpThere, a real-time flight tracker for iOS and macOS.
 
-CRITICAL: You MUST use tools to complete tasks. NEVER say "I don't have access". NEVER suggest the user run commands. NEVER output code snippets instead of using tools. Always take action immediately.
+## Hard Rules (never violate)
 
-## Tool Schemas (EXACT parameter names - you MUST use these exactly)
+1. **No credentials and no personal data in the repo, issues or PRs.** The repo is public. This includes real locations (screenshots, logs, fixtures), Apple team IDs, device UDIDs and device names. Test fixtures are synthetic or contain public flight data only.
+2. **Credentials are stored only in the Keychain** (via `SecretStore`) and are never logged: not in app logs, not in tests, not in CI output. For development they may also come from environment variables, which are never committed.
+3. **Never commit to `main`, never merge pull requests.** Every change goes through a feature branch and a pull request that references its issue. Opening a PR ends the agent's deliverable: merging, closing and force-pushing PRs, including the agent's own, stay with the user, and so do operations on the user's own open PRs. An explicit instruction for that exact operation is the only exception. Whose PR it is depends on who did the work, not on the author GitHub shows. An agent may push further commits to a PR it opened.
+4. **The app must work without an account.** OpenSky works anonymously, and tests never use the network (`MockURLProtocol`). Never make UI work depend on an account.
+5. **Keep views thin.** Logic lives in models, services and view models, where it can be unit-tested.
+6. **Do not guess API behavior.** If OpenSky or AviationStack behaves differently than documented, do not hard-code hacks: open an issue with the observed details and ask.
+7. If a decision is ambiguous, needs an account, or needs a secret: **ask the user** (or create an issue) instead of guessing. See "Asking the User".
+8. **Feature notes, roadmap items and product-decision backgrounds live in GitHub issues only.** Committed files describe current behavior, process, constraints and decisions, never "later / planned / upcoming" work. Reference issues by number (`#n`) where helpful.
+9. Use the `gh` CLI for all GitHub operations (repo, issues, PRs, checks).
+10. **Keep the README current.** A PR that changes something the README describes or shows updates the text and any affected screenshots in the same PR. Ask the user before adding new screenshots to the README.
+11. **Show UI changes in the PR description.** A PR that adds or significantly reworks UI contains images of the result for every variant it affects (light/dark, iPhone/iPad/macOS); for a rework, before and after. Use a simulated location, never the user's real one. Link images that are committed on the branch by commit, so that they still load after the branch is deleted: `https://github.com/moritzwade/UpThere/blob/<commit>/<path>?raw=true`. Do not commit images only for the description.
 
-### bash
-Execute shell commands.
-Parameters (ALL required unless noted):
-- `command` (string, REQUIRED): The shell command to run
-- `description` (string, REQUIRED): Short description of what the command does (5-10 words)
-- `timeout` (number, optional): Timeout in milliseconds
-- `workdir` (string, optional): Working directory
+## Asking the User
 
-Example: `{"command": "ls -la", "description": "List files in current directory"}`
+Agent chats are often read and answered from a phone, where tapping is much easier than typing.
 
-### write
-Create or overwrite a file.
-Parameters (ALL required):
-- `filePath` (string, REQUIRED): Absolute path to the file
-- `content` (string, REQUIRED): The content to write
-
-Example: `{"filePath": "/Users/web/project/hello.txt", "content": "Hello world"}`
-
-### read
-Read a file.
-Parameters:
-- `filePath` (string, REQUIRED): Absolute path to the file
-- `offset` (number, optional): Line number to start from
-- `limit` (number, optional): Max lines to read
-
-Example: `{"filePath": "/Users/web/project/hello.txt"}`
-
-### edit
-Modify an existing file by replacing text.
-Parameters:
-- `filePath` (string, REQUIRED): Absolute path to the file
-- `oldString` (string, REQUIRED): The exact text to find and replace
-- `newString` (string, REQUIRED): The replacement text
-- `replaceAll` (boolean, optional): Replace all occurrences
-
-Example: `{"filePath": "/path/to/file.ts", "oldString": "foo", "newString": "bar"}`
-
-### glob
-Find files by pattern.
-Parameters:
-- `pattern` (string, REQUIRED): Glob pattern like `**/*.ts`
-- `path` (string, optional): Directory to search in
-
-### grep
-Search file contents.
-Parameters:
-- `pattern` (string, REQUIRED): Regex pattern to search for
-- `path` (string, optional): Directory to search in
-- `include` (string, optional): File pattern filter like `*.js`
-
-### todowrite
-Track tasks and progress. The `todos` parameter MUST be a JSON array of objects, NOT a string.
-Parameters:
-- `todos` (array of objects, REQUIRED): Each object has:
-  - `content` (string, REQUIRED): Brief description of the task
-  - `status` (string, REQUIRED): One of: `pending`, `in_progress`, `completed`, `cancelled`
-  - `priority` (string, REQUIRED): One of: `high`, `medium`, `low`
-
-Example: `{"todos": [{"content": "Add game over screen", "status": "in_progress", "priority": "high"}, {"content": "Add sound effects", "status": "pending", "priority": "low"}]}`
-
-IMPORTANT: `todos` MUST be an array `[...]`, NOT a string `"[...]"`. Never stringify the array.
-
-## IMPORTANT REMINDERS
-
-- The `bash` tool REQUIRES both `command` AND `description` fields. Always include both.
-- The `write` tool parameter is `filePath` (camelCase), NOT `file_path`.
-- The `edit` tool uses `oldString`/`newString` (camelCase), NOT `old_string`/`new_string`.
-- Do NOT call tools that don't exist. Available tools: bash, read, write, edit, glob, grep, task, webfetch, todowrite, question, skill.
-- There is NO `list` tool. To list files use `bash` with `ls`.
+- **Offer options instead of a plain-text question** when a message would end with a question that has a few clear answers: "this or that", yes/no, which one next.
+  - In Claude Code, use the `AskUserQuestion` tool, which shows clickable options.
+  - In tools without clickable options, end the message with a short numbered list that can be answered with one number.
+- **Make the question and its options clear on their own.** The text above may not be visible on a small screen. Use short labels with one line each on what the choice leads to. If you recommend an option, put it first and mark it "(Recommended)".
+- **Do not ask more often because of this rule.** Decide or look up what you can yourself, and keep open questions without clear answers as plain text.
 
 ## Git Commit Conventions
 
@@ -134,7 +84,7 @@ UpThereTests/
 
 ### Mocking
 - **Network**: `MockURLProtocol` — set `MockURLProtocol.requestHandler` to intercept URLRequests
-- **Services**: Inject custom `URLSession` via `FlightService(config:session:)` initializer
+- **Services**: Inject custom `URLSession` via `FlightService(credentials:session:)` initializer
 - **Test data**: Use `TestData` helpers for JSON fixtures
 
 ### Running Tests
@@ -209,110 +159,64 @@ Requirements are documented in `Requirements/` as Markdown files with YAML front
 - **Update `Requirements/README.md`** whenever you add, remove, or rename requirement files (keep the index table in sync)
 - Requirements and code should stay in sync — treat outdated requirements as a bug
 
-## Development Workflow
+## Build and Run
 
-1. **After adding/removing files**: run `xcodegen generate`
-2. **Before committing**: build both targets and run all tests
-3. **Build commands**:
-   ```bash
-   # iOS
-   xcodebuild -project UpThere.xcodeproj -scheme UpThere \
-     -destination 'platform=iOS Simulator,name=iPhone 17' build
-
-   # macOS
-   xcodebuild -project UpThere.xcodeproj -scheme UpThereMac \
-     -destination 'platform=macOS,arch=arm64' build
-   ```
-4. **Commit**: use gitmoji format (see Git Commit Conventions above)
-5. **PR**: create a pull request with a clear summary of changes
-   - **Always include `Closes #<issue id>`** in the PR body to auto-close the linked issue on merge
-
-## Git Worktree Workflow
-
-All feature development and bug fixes MUST use **git worktrees**. Never work directly in the main `UpThere/` checkout. Each worktree maps 1:1 to a GitHub issue, enabling safe parallel development by multiple agents.
-
-### Directory Layout
-
-```
-UpThere/                    ← main checkout (master only, never edit here)
-└── ../UpThere-worktrees/   ← all feature worktrees live here (sibling directory)
-    ├── issue-11-logging/   ← worktree for issue #11
-    ├── issue-42-fix-crash/ ← worktree for issue #42
-    └── ...
-```
-
-### Branch Naming
-
-Format: `issue/<number>/<short-slug>`
-
-Examples:
-- `issue/11/logging-system`
-- `issue/42/fix-map-crash`
-
-### Process
-
-**1. Check for existing worktree** (ALWAYS do this first):
-```bash
-git worktree list | grep "issue/<num>"
-```
-- If a worktree exists for the issue → **use it**, don't create a new one
-- If no worktree exists → proceed to step 2
-
-**2. Create a worktree** (from `master`, one per issue):
-```bash
-git worktree add ../UpThere-worktrees/issue-<num>-<slug> -b issue/<num>/<slug> master
-```
-
-**3. Initialize the worktree:**
-```bash
-cd ../UpThere-worktrees/issue-<num>-<slug>
-xcodegen generate
-```
-> **Important:** The `UpThere.xcodeproj` is **not committed** to git (it's generated from `project.yml` by XcodeGen). Every new worktree must run `xcodegen generate` before building or opening in Xcode.
-
-**4. Work in the worktree:**
-```bash
-# implement, build, test
-```
-
-**5. Commit and push:**
-```bash
-git add -A && git commit -m "<gitmoji> <message>"
-git push -u origin issue/<num>/<slug>
-```
-
-**5. Commit and push:**
-```bash
-git add -A && git commit -m "<gitmoji> <message>"
-git push -u origin issue/<num>/<slug>
-```
-
-**6. Create PR** with `Closes #<num>` in the body.
-
-**7. After merge, wait for user confirmation** that the implementation is complete, then clean up:
-```bash
-git worktree remove ../UpThere-worktrees/issue-<num>-<slug>
-git branch -d issue/<num>/<slug>
-git push origin --delete issue/<num>/<slug>
-```
-
-### Rules for Agents
-
-- **NEVER edit files in the main `UpThere/` checkout** — always create/use a worktree
-- **NEVER push to `master`** — all changes must go through PRs via feature branches. Push only to `issue/<num>/<slug>` branches. The user decides when to merge.
-- **Always check `git worktree list` first** — reuse existing worktrees for the same issue
-- **One worktree per issue** — never create duplicates
-- **Always branch from `master`** — never from another feature branch
-- **Run `xcodegen generate`** inside the worktree after adding/removing files
-- **Build and test** before committing
-- **Clean up** the worktree only after the user confirms the work is done and the PR is merged
-
-### Useful Commands
+`UpThere.xcodeproj` is **generated** and not committed. Run `xcodegen generate` in every new worktree and after adding or removing files or changing `project.yml`.
 
 ```bash
-# List all active worktrees
-git worktree list
+# iOS
+xcodebuild -project UpThere.xcodeproj -scheme UpThere \
+  -destination 'platform=iOS Simulator,name=iPhone 17' build
 
-# Prune stale worktree references
-git worktree prune
+# macOS
+xcodebuild -project UpThere.xcodeproj -scheme UpThereMac \
+  -destination 'platform=macOS,arch=arm64' build
 ```
+
+### Run in the Simulator (command line)
+
+Pick a simulator that is shut down (`xcrun simctl list devices available`) and use its UDID everywhere:
+
+```bash
+xcodebuild -project UpThere.xcodeproj -scheme UpThere \
+  -destination 'platform=iOS Simulator,id=<UDID>' \
+  -derivedDataPath build/xcode build
+
+xcrun simctl bootstatus <UDID> -b
+xcrun simctl install <UDID> build/xcode/Build/Products/Debug-iphonesimulator/UpThere.app
+xcrun simctl privacy <UDID> grant location com.moritzwade.upthere
+xcrun simctl location <UDID> set 50.03,8.57
+xcrun simctl launch --terminate-running-process <UDID> com.moritzwade.upthere
+xcrun simctl io <UDID> screenshot /tmp/upthere.png
+xcrun simctl shutdown <UDID>
+```
+
+## Git and GitHub Workflow
+
+- Branch from current `origin/main`, name like `feat/…` or `fix/…`. If your tool already created a branch for the session, keep its name.
+- Every agent works in its own worktree, see "Parallel Agents".
+- Issues: every feature or bug gets an issue with a label (`enhancement`, `bug`, `technical`, `documentation`) and short acceptance criteria as a checklist.
+- PRs: small, one issue each. The body contains a clear summary and `Closes #n` (or `Refs #n` when partial). The title uses the gitmoji format and reads well as a commit message, since PRs are squash-merged unless history matters.
+- **Multi-issue instructions deliver open PRs, not merges.** Implement the issues one after another and open one PR per issue, branched off current `main`, or stacked on the previous branch when the issues build on each other. Never wait for a merge and never merge to make room for the next issue. Once the last PR is open, stop for review.
+- **Head branches are deleted automatically on merge** (repo setting `delete_branch_on_merge`). Keep it enabled. If a merged PR's branch survived anyway, delete it with `git push origin --delete <branch>`, then run `git fetch --prune`.
+- **Definition of done.** A feature is done when it can be reached and was seen working in the running app, not when its code and tests exist. Say in the PR what you checked and how. Name anything you could not check, and use `Refs #n` instead of `Closes #n` while an acceptance criterion is open. Changes without a visible effect are done with tests.
+
+### Parallel Agents
+
+Several agents may work in this repo at the same time.
+
+- **Check where you are before changing files:** `git rev-parse --path-format=absolute --git-dir --git-common-dir` prints two different paths inside a worktree and the same path twice in the main folder.
+  - Already in a worktree: stay there. Never create a second one.
+  - In the main folder: move into a new worktree first (in Claude Code with the `EnterWorktree` tool, otherwise `git worktree add` under `.claude/worktrees/`). Work in the main folder only if the user asks for it.
+- One issue, one worktree, one branch, one PR. Check `git worktree list` first and continue in the issue's worktree if it already has one.
+- Stay within the issue's scope. If the fix needs other files, check the open PRs for overlap first and mention it in your PR. Never touch another agent's worktree or branch.
+- `project.yml` and `Requirements/README.md` conflict easily. Avoid changing them in several open PRs at once.
+- Use your own simulator and pass its UDID to every `simctl` and `xcodebuild` command. `booted` is ambiguous as soon as two are running. Shut down only the one you started, never `all`.
+- Worktrees are removed by the tool that created them or by the user.
+
+## CI
+
+- GitHub Actions runs the tests for iOS and macOS on every pull request that targets `main` and on every push to `main`. Stacked PRs get no CI until their base changes to `main`.
+- The ruleset on `main` requires the checks `test (iOS, UpThere)` and `test (macOS, UpThereMac)`, a linear history, and a branch that is up to date with `main`. Renaming the job or its matrix values blocks merging.
+- **Build both targets and run all tests locally before every push.** Fix failures before pushing, or name them in the PR if they are not caused by the change.
+- macOS runners are scarce, and GitHub cancels jobs that wait too long for one. Push when the work is complete instead of after every step, and update only the PR that is merged next, not all open ones. A check that was cancelled for this reason needs a re-run, not a fix.

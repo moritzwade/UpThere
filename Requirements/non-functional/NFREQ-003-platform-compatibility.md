@@ -31,6 +31,11 @@ scenarios:
     given: A file named `*.ios.swift` exists
     when: The macOS target is built
     then: The file is excluded from the macOS build
+  - id: SC-022-06
+    name: Show the app icon on the iOS home screen
+    given: The app is installed on an iOS simulator or device
+    when: The home screen is shown
+    then: The UpThere app icon is displayed
 ---
 
 # NFREQ-003: Platform Compatibility
@@ -44,6 +49,7 @@ The application supports both iOS (17.0+) and macOS (14.0+) through platform-con
 - `UpThere/Services/LocationService.swift` — Platform-conditional location handling
 - `UpThere/Views/FlightMapView.swift` — Platform-conditional navigation bar style
 - `project.yml` — Platform-specific file exclusions
+- `UpThere/Resources/Assets.xcassets/AppIcon.appiconset` — App icons for iOS and macOS
 
 ## Acceptance Criteria
 
@@ -53,6 +59,7 @@ The application supports both iOS (17.0+) and macOS (14.0+) through platform-con
 4. `*.macos.swift` files are excluded from the iOS target
 5. `*.ios.swift` files are excluded from the macOS target
 6. Both targets share the same core models, services, and view models
+7. The iOS app icon is a single opaque 1024×1024 image; macOS uses individually sized icons
 
 ## Platform Differences
 

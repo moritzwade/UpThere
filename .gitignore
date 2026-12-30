@@ -27,3 +27,6 @@ build/
 *.app
 *.appex
 *.dSYM
+
+# Agent worktrees
+.claude/worktrees/
