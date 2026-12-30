@@ -22,8 +22,8 @@ scenarios:
     when: The parsing logic is tested
     then: Flight objects are correctly created from the raw data
   - id: SC-023-04
-    name: CI runs tests on push and PR
-    given: Code is pushed to main or a PR is opened
+    name: CI runs tests on PRs
+    given: A PR to main that changes more than documentation or scripts is opened, updated or marked ready
     when: The GitHub Actions workflow triggers
     then: Tests are run on both iOS and macOS targets
 ---
@@ -87,8 +87,9 @@ Provides pre-built JSON fixtures for:
 
 | Property | Value |
 |----------|-------|
-| Trigger | Push to main, PR to main, manual |
-| Runner | `macos-26-intel` |
+| Trigger | PR to main (not for drafts), manual |
+| Skipped for | PRs that only change documentation or scripts; the required checks still pass |
+| Runner | `macos-latest` (ARM) |
 | Platforms | iOS (first iPhone of the newest installed simulator runtime), macOS |
 | Code signing | Disabled (`CODE_SIGNING_ALLOWED=NO`) |
 

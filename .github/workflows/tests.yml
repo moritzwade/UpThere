@@ -1,14 +1,17 @@
 name: Tests
 
+# No run on pushes to main: PRs must be up to date with main, so the same code was
+# already tested there.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+    # ready_for_review: linking PRs to a stack starts no run, marking them ready does
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 # Only test the latest commit of each branch
 concurrency:
@@ -16,12 +19,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Decides on a cheap Linux runner whether the tests are needed. Drafts run nothing.
+  gate:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run-tests: ${{ steps.files.outputs.run-tests }}
+    steps:
+      - name: Check changed files
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PR" ]; then
+            echo "run-tests=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          run_tests=false
+          while IFS= read -r file; do
+            case "$file" in
+              # Files that cannot affect the build or the tests
+              docs/*|Requirements/*|scripts/*|.opencode/*|*.md|.gitignore) ;;
+              *) echo "Tests needed because of: $file"
+                 run_tests=true
+                 break ;;
+            esac
+          done <<< "$files"
+          echo "run-tests=$run_tests" >> "$GITHUB_OUTPUT"
+
   # The ruleset on main requires the checks "test (iOS, UpThere)" and "test (macOS, UpThereMac)".
   # Renaming this job or changing the matrix values changes those names and blocks merging.
+  # Without relevant changes the job still runs, but on Linux and without testing: skipping
+  # a matrix job would not report the required checks.
   test:
-    # Intel, because arm64 runners (macos-latest) are often not available in time
-    runs-on: macos-26-intel
-    timeout-minutes: 30
+    needs: gate
+    runs-on: ${{ needs.gate.outputs.run-tests == 'true' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    env:
+      RUN_TESTS: ${{ needs.gate.outputs.run-tests }}
     strategy:
       fail-fast: false
       matrix:
@@ -32,15 +72,34 @@ jobs:
             scheme: UpThereMac
 
     steps:
-      - uses: actions/checkout@v4
+      - name: No tests needed
+        if: env.RUN_TESTS != 'true'
+        run: echo "This PR changes nothing that affects the build or the tests."
 
+      - uses: actions/checkout@v4
+        if: env.RUN_TESTS == 'true'
+
+      # Not from Homebrew: that took up to 13 minutes
       - name: Install XcodeGen
-        run: brew install xcodegen
+        if: env.RUN_TESTS == 'true'
+        env:
+          VERSION: 2.49.1
+          SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o xcodegen.zip \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$VERSION/xcodegen.zip"
+          echo "$SHA256  xcodegen.zip" | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Generate Xcode project
+        if: env.RUN_TESTS == 'true'
         run: xcodegen generate
 
       - name: Select test destination
+        if: env.RUN_TESTS == 'true'
         run: |
           if [ "${{ matrix.platform }}" = "macOS" ]; then
             echo "DESTINATION=platform=macOS" >> "$GITHUB_ENV"
@@ -60,6 +119,7 @@ jobs:
           echo "DESTINATION=platform=iOS Simulator,id=$udid" >> "$GITHUB_ENV"
 
       - name: Run tests
+        if: env.RUN_TESTS == 'true'
         run: |
           xcodebuild test \
             -project UpThere.xcodeproj \
