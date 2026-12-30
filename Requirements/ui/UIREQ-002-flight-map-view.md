@@ -57,7 +57,7 @@ The map view displays flights as interactive airplane annotations on an Apple Ma
 ## Acceptance Criteria
 
 1. Flights with valid coordinates are displayed as `Annotation` views on the map
-2. Each annotation shows an airplane icon rotated by the flight's `trueTrack`
+2. Each annotation shows an airplane icon rotated to point along the flight's `trueTrack` (`Flight.iconRotationDegrees`, which corrects for the symbol pointing east by default)
 3. User location is shown as a blue circle (12pt) with a white 2pt stroke border
 4. Map controls include: `MapUserLocationButton`, `MapCompass`, `MapScaleView`
 5. Map camera centers on user location when first available (150,000m region)

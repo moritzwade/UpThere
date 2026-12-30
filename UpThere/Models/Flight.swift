@@ -69,6 +69,12 @@ struct Flight: Identifiable, Hashable {
         return rate * 196.85
     }
     
+    /// Rotation that points the `airplane` SF Symbol along the flight's track.
+    /// The symbol points east by default, while `trueTrack` is measured clockwise from north.
+    var iconRotationDegrees: Double {
+        (trueTrack ?? 0) - 90
+    }
+    
     /// Formatted callsign (trimmed and uppercased)
     var formattedCallsign: String {
         callsign.trimmingCharacters(in: .whitespaces).uppercased()

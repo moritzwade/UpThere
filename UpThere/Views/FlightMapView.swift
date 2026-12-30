@@ -156,7 +156,7 @@ struct FlightAnnotationView: View {
         Image(systemName: "airplane")
             .font(.title2)
             .foregroundColor(.orange)
-            .rotationEffect(.degrees(flight.trueTrack ?? 0))
+            .rotationEffect(.degrees(flight.iconRotationDegrees))
             .padding(8)
             .background(isSelected ? Color.orange.opacity(0.3) : Color.white.opacity(0.9), in: Circle())
             .overlay {

@@ -24,9 +24,11 @@ Packages/
 
 # Build outputs
 build/
+.build/
 *.app
 *.appex
 *.dSYM
 
-# Agent worktrees
+# Claude Code
+.claude/settings.local.json
 .claude/worktrees/
