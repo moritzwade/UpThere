@@ -24,7 +24,7 @@ scenarios:
   - id: SC-004-04
     name: Fetch as soon as the location is known
     given: User has just started flight tracking
-    when: The location becomes known, access is denied, or no location arrives within 10 seconds
+    when: The location becomes known
     then: Flights are fetched before the first interval wait
   - id: SC-004-05
     name: Skip refresh if already loading
@@ -58,7 +58,7 @@ The application automatically refreshes flight data at a configurable interval. 
 1. Auto-refresh is started by `startTracking()` and stopped by `stopTracking()`
 2. Default refresh interval is 5 seconds, or 10 seconds without OpenSky credentials (the resolution of anonymous data)
 3. The refresh interval is configurable in the settings (see SYSREQ-008)
-4. The first flight fetch is performed as soon as the location is known, also in manual mode. If access is denied, or no location arrives within 10 seconds after access was granted, the default location is used (see SYSREQ-002). No flights are fetched before that
+4. The first flight fetch is performed as soon as the location is known, also in manual mode. No flights are fetched before that, however long it takes (see SYSREQ-002)
 5. The auto-refresh uses a cancellable `Task` loop with `Task.sleep`
 6. The refresh task is properly cancelled when `stopTracking()` is called
 7. Concurrent refreshes are prevented (guard `!isLoading` in `refreshFlights()`)

@@ -47,7 +47,7 @@ Users can manually trigger a flight data refresh through multiple UI interaction
 3. **Camera-change refresh**: When the map camera changes (`onMapCameraChange` with `.onEnd` frequency), flights are refreshed
 4. **Loading state**: During refresh, `isLoading` is `true` and the UI shows appropriate indicators
 5. **Concurrent prevention**: `refreshFlights()` guards against concurrent calls with `guard !isLoading else { return }`
-6. **Error clearing**: `errorMessage` is cleared at the start of each refresh attempt
+6. **Error clearing**: `errorMessage` is cleared when a refresh succeeds
 
 ## UI Elements
 
@@ -62,12 +62,12 @@ Users can manually trigger a flight data refresh through multiple UI interaction
 ```
 [User triggers refresh]
   → guard !isLoading
-  → isLoading = true, errorMessage = nil
-  → Determine location (user location or default)
+  → guard the location is known
+  → isLoading = true
   → Build bounding box
   → Fetch flights from API
   → Update flights array
-  → Update lastUpdateTime
+  → Update lastUpdateTime, errorMessage = nil
   → isLoading = false
   → On error: set errorMessage
 ```
@@ -77,4 +77,5 @@ Users can manually trigger a flight data refresh through multiple UI interaction
 - Pull-to-refresh and button refresh both call the same `refreshFlights()` method
 - Map camera refresh happens after the camera change ends (`.onEnd` frequency), not during continuous movement
 - If a refresh fails, the error message is displayed but the previous flight data remains visible
+- The refresh button is disabled while the location is unknown
 - The refresh button shows a `ProgressView` during loading instead of the arrow icon

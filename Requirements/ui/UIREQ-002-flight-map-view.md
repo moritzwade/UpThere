@@ -41,6 +41,11 @@ scenarios:
     given: A flight fetch error occurs
     when: The error is set on the view model
     then: An orange error banner appears at the bottom of the map
+  - id: SC-011-09
+    name: Show status while no flights are shown
+    given: No flights have been loaded
+    when: The map view is displayed
+    then: A banner at the bottom shows the status, and disappears once flights are shown
   - id: SC-011-08
     name: Map buttons do not overlap
     given: The map view is displayed and a flight is selected
@@ -70,6 +75,7 @@ The map view displays flights as interactive airplane annotations on an Apple Ma
 7. A floating refresh button appears in the top-right corner
 8. An error banner appears at the bottom when `viewModel.errorMessage` is non-nil
 9. Selected flight annotation is visually highlighted
+10. While no flights are shown and there is no error, a status banner appears at the bottom (`TrackingStatusBanner`). Later refreshes do not show it again while flights are visible
 
 ## Annotation Styling
 
@@ -87,7 +93,7 @@ The map view displays flights as interactive airplane annotations on an Apple Ma
 │                   [Location]│
 │                             │
 │                             │
-│  [Error Banner]             │  ← Bottom, full-width
+│  [Error or Status Banner]   │  ← Bottom
 └─────────────────────────────┘
 ```
 
@@ -97,6 +103,7 @@ The map view displays flights as interactive airplane annotations on an Apple Ma
 |-------|-----------|
 | Idle | `arrow.clockwise` icon, 10pt padding, regularMaterial circle background |
 | Loading | `ProgressView()`, 44x44pt frame |
+| Location unknown | Disabled |
 
 ## Error Banner
 

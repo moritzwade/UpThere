@@ -34,8 +34,13 @@ scenarios:
   - id: SC-010-06
     name: Show empty state
     given: No flights have been detected
-    when: The flight list is displayed and not loading
+    when: A refresh has completed
     then: An empty state view with "No Flights" message is shown
+  - id: SC-010-08
+    name: Show why the list is empty
+    given: No flights have been loaded yet
+    when: The flight list is displayed
+    then: It says whether the app is finding the location, has no location, is loading, or failed to load
   - id: SC-010-07
     name: Display flight count in title
     given: Flights have been fetched
@@ -64,7 +69,7 @@ The flight list view displays all detected flights in a scrollable list with sor
 6. Pull-to-refresh is supported via `.refreshable`
 7. Navigation title shows the number of flights matching the search: `"Flights (\(viewModel.filteredFlights.count))"`
 8. Tapping a row triggers the `onFlightSelected` callback
-9. Empty state is shown when `flights.isEmpty && !isLoading`
+9. When `flights.isEmpty`, `TrackingStatusPlaceholder` shows the current `TrackingStatus` (see SYSREQ-006)
 
 ## Flight Row Layout (FlightRowView)
 
@@ -81,17 +86,13 @@ The flight list view displays all detected flights in a scrollable list with sor
 
 | Sort | Comparison | Notes |
 |------|-----------|-------|
-| Distance | `distanceKm(from:)` ascending | Uses user location or default; nil treated as infinity |
+| Distance | `distanceKm(from:)` ascending | Uses user location; nil treated as infinity |
 | Callsign | `callsign` string comparison | Raw callsign (not formatted) |
 | Altitude | `baroAltitude` descending | Nil treated as 0 |
 
 ## Empty State
 
-| Element | Style |
-|---------|-------|
-| Icon | `airplane.circle`, 60pt, secondary color |
-| Title | "No Flights", title2, semibold |
-| Subtitle | "No flights detected in your area", caption, secondary color |
+A `ContentUnavailableView` with the title, message and icon of the `TrackingStatus`. While the app is working, a progress indicator replaces the icon. Location problems add an "Open Settings" button.
 
 ## Edge Cases
 
