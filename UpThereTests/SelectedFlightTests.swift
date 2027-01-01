@@ -60,6 +60,21 @@ struct SelectedFlightTests {
     }
     
     @Test
+    func testOnlyOneFlightIsSelectedAfterChangesAndRefresh() throws {
+        let flights = try ["a", "b", "c"].map { try flight($0, altitude: 1000, at: start) }
+        viewModel.show(flights, at: start)
+        viewModel.selectFlight(flights[0])
+        viewModel.selectFlight(flights[1])
+        #expect(flights.map(\.id).filter(viewModel.isSelected) == ["b"])
+        
+        viewModel.show(flights.reversed(), at: start + 10)
+        #expect(flights.map(\.id).filter(viewModel.isSelected) == ["b"])
+        
+        viewModel.selectFlight(nil)
+        #expect(flights.map(\.id).filter(viewModel.isSelected).isEmpty)
+    }
+    
+    @Test
     func testNothingIsOutdatedWithoutSelection() throws {
         viewModel.show([try flight("a", altitude: 1000, at: start)], at: start)
         #expect(viewModel.selectedFlight == nil)

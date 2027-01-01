@@ -13,6 +13,11 @@ class UpThereViewModel {
     /// The selected flight with its latest known values
     private(set) var selectedFlight: Flight?
     
+    /// The one place that decides which flight looks selected
+    func isSelected(_ id: Flight.ID) -> Bool {
+        selectedFlight?.id == id
+    }
+    
     /// Whether the selected flight is missing in the latest results, so its values are no longer updated
     var isSelectedFlightOutdated: Bool {
         guard let selectedFlight else { return false }

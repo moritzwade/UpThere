@@ -38,12 +38,12 @@ struct FlightListView: View {
                 flight: flight,
                 userLocation: viewModel.userLocation,
                 settings: settings,
-                isSelected: viewModel.selectedFlight?.id == flight.id,
+                isSelected: viewModel.isSelected(flight.id),
                 onTapped: { onFlightTapped?(flight) },
                 showDetail: $showDetail
             )
             .listRowBackground(
-                viewModel.selectedFlight?.id == flight.id
+                viewModel.isSelected(flight.id)
                     ? Color.orange.opacity(0.1)
                     : Color.clear
             )
