@@ -59,7 +59,7 @@ The application fetches real-time flight data from the OpenSky Network API (`/st
 ## Bounding Box
 
 The bounding box is calculated using `BoundingBox.around(latitude:longitude:radiusKm:)`:
-- Centered on the user's current location (or default location if unavailable)
+- Centered on the user's current location
 - Default radius is 200 km
 - Converts km to degrees using approximate formulas:
   - Latitude: 1 degree ≈ 111 km

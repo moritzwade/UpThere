@@ -85,6 +85,8 @@ struct FlightMapView: View {
                 Spacer()
                 if let error = viewModel.errorMessage {
                     errorBanner(message: error)
+                } else if viewModel.trackingStatus != .showingFlights {
+                    TrackingStatusBanner(status: viewModel.trackingStatus)
                 }
             }
             .padding()
@@ -134,6 +136,7 @@ struct FlightMapView: View {
                     .background(.regularMaterial, in: Circle())
             }
         }
+        .disabled(viewModel.userLocation == nil)
     }
     
     private func errorBanner(message: String) -> some View {

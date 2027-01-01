@@ -1,16 +1,30 @@
 import Foundation
 import CoreLocation
+import Observation
 import os
 #if canImport(AppKit)
 import AppKit
 #endif
 
-/// Observable service for location updates
+/// Source of the user's location, replaceable in tests.
+/// Implementations are `@Observable`, so that views follow changes.
 @MainActor
-class LocationService: NSObject, ObservableObject {
-    @Published var currentLocation: CLLocation?
-    @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
-    @Published var locationError: Error?
+protocol LocationProviding: AnyObject {
+    var currentLocation: CLLocation? { get }
+    var authorizationStatus: CLAuthorizationStatus { get }
+    
+    func requestPermission()
+    func startUpdating()
+    func stopUpdating()
+}
+
+/// Observable service for location updates
+@Observable
+@MainActor
+class LocationService: NSObject, LocationProviding {
+    var currentLocation: CLLocation?
+    var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    var locationError: Error?
     
     private let locationManager: CLLocationManager
     
@@ -19,6 +33,8 @@ class LocationService: NSObject, ObservableObject {
         super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        // Every update redraws the map, so skip those below the accuracy
+        locationManager.distanceFilter = kCLLocationAccuracyHundredMeters
         
         #if os(macOS)
         authorizationStatus = CLLocationManager.authorizationStatus()
@@ -59,9 +75,6 @@ class LocationService: NSObject, ObservableObject {
         AppLogger.locationService.debug("Stopping location updates")
         locationManager.stopUpdatingLocation()
     }
-    
-    /// Default location (San Francisco) when real location unavailable
-    static let defaultLocation = CLLocation(latitude: 37.7749, longitude: -122.4194)
 }
 
 extension LocationService: CLLocationManagerDelegate {

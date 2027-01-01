@@ -48,7 +48,7 @@ class UpThereViewModel {
     
     // MARK: - Services
     private let flightService: FlightService
-    private let locationService: LocationService
+    private let locationService: any LocationProviding
     private let routeService: FlightRouteService
     private let settings: AppSettings
     
@@ -74,20 +74,39 @@ class UpThereViewModel {
         locationService.authorizationStatus
     }
     
+    /// What to tell the user while no flights are shown
+    var trackingStatus: TrackingStatus {
+        TrackingStatus(
+            hasLocation: userLocation != nil,
+            isLocationDenied: locationStatus != .notDetermined && !locationAuthorized,
+            hasLocationTimedOut: hasLocationTimedOut,
+            hasFlights: !flights.isEmpty,
+            hasLoadedOnce: lastUpdateTime != nil,
+            errorMessage: errorMessage
+        )
+    }
+    
     // MARK: - Private
     private var startTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
     
     /// Whether the first request is still held back because the location is unknown
     private var isWaitingForLocation = false
+    
+    /// Whether access is granted, but no location arrived in time
+    private var hasLocationTimedOut = false
     private var settingsObserverTask: Task<Void, Never>?
     
     // MARK: - Initialization
-    init(settings: AppSettings = .shared) {
+    init(
+        settings: AppSettings = .shared,
+        flightService: FlightService? = nil,
+        locationService: (any LocationProviding)? = nil
+    ) {
         self.settings = settings
-        let credentials = ResolvedCredentials.resolve(from: settings)
-        self.flightService = FlightService(credentials: credentials)
-        self.locationService = LocationService()
+        self.flightService = flightService
+            ?? FlightService(credentials: ResolvedCredentials.resolve(from: settings))
+        self.locationService = locationService ?? LocationService()
         self.routeService = FlightRouteService(apiKey: settings.resolvedAviationStackKey)
     }
     
@@ -99,13 +118,15 @@ class UpThereViewModel {
         locationService.startUpdating()
         observeSettingsChanges()
         
-        // Without the location, the first request would load flights around the default location
+        // Flights are only loaded around the user, so nothing is requested before the location is known
         startTask?.cancel()
         isWaitingForLocation = true
+        hasLocationTimedOut = false
         startTask = Task {
             await Self.waitForLocation(
                 location: { self.userLocation },
-                status: { self.locationStatus }
+                status: { self.locationStatus },
+                onTimeoutChange: { self.hasLocationTimedOut = $0 }
             )
             guard !Task.isCancelled else { return }
             isWaitingForLocation = false
@@ -134,18 +155,12 @@ class UpThereViewModel {
     /// Manual refresh
     func refreshFlights() async {
         guard !isLoading else { return }
-        guard !isWaitingForLocation else {
-            AppLogger.viewModel.debug("Refresh skipped, still waiting for the location")
+        guard let location = userLocation else {
+            AppLogger.viewModel.info("Refresh skipped, the location is unknown")
             return
         }
         
         isLoading = true
-        errorMessage = nil
-        
-        let location = userLocation ?? LocationService.defaultLocation
-        if userLocation == nil {
-            AppLogger.viewModel.warning("No user location available, using default location")
-        }
         
         do {
             let boundingBox = BoundingBox.around(
@@ -163,6 +178,8 @@ class UpThereViewModel {
             
             self.flights = newFlights
             lastUpdateTime = fetchTime
+            // Kept until now, so that the message doesn't flicker with every automatic retry
+            errorMessage = nil
             AppLogger.viewModel.debug("Refresh complete: \(self.flights.count, privacy: .public) flights, \(self.trails.count, privacy: .public) trails")
         } catch {
             errorMessage = error.localizedDescription
@@ -351,30 +368,42 @@ class UpThereViewModel {
         )
     }
     
-    /// Wait until the location is known.
-    /// Gives up if access is denied, or if no location arrives within the timeout after access was granted.
+    /// Wait until the location is known, however long it takes, since access can be granted later.
+    /// Reports when no location arrived within the timeout after access was granted.
     /// The time the user takes to answer the permission dialog does not count.
     static func waitForLocation(
         timeout: Duration = .seconds(10),
         pollInterval: Duration = .milliseconds(100),
+        idlePollInterval: Duration = .seconds(1),
         location: () -> CLLocation?,
-        status: () -> CLAuthorizationStatus
+        status: () -> CLAuthorizationStatus,
+        onTimeoutChange: (Bool) -> Void
     ) async {
         let clock = ContinuousClock()
         var deadline = clock.now + timeout
+        var lastStatus: CLAuthorizationStatus?
+        var hasTimedOut = false
         
         while !Task.isCancelled, location() == nil {
             let currentStatus = status()
-            if currentStatus == .notDetermined {
+            if currentStatus != lastStatus {
+                AppLogger.viewModel.info("Waiting for the location, access: \(currentStatus.displayName, privacy: .public)")
+                lastStatus = currentStatus
                 deadline = clock.now + timeout
-            } else if !currentStatus.isAuthorized {
-                AppLogger.viewModel.warning("Not waiting for the location: \(currentStatus.displayName, privacy: .public)")
-                return
-            } else if clock.now >= deadline {
-                AppLogger.viewModel.warning("No location received in time")
-                return
+                if hasTimedOut {
+                    hasTimedOut = false
+                    onTimeoutChange(false)
+                }
             }
-            try? await Task.sleep(for: pollInterval)
+            if currentStatus.isAuthorized, !hasTimedOut, clock.now >= deadline {
+                AppLogger.viewModel.warning("No location received in time, still waiting")
+                hasTimedOut = true
+                onTimeoutChange(true)
+            }
+            
+            // Nothing is expected soon without access or after the timeout
+            let isDenied = currentStatus != .notDetermined && !currentStatus.isAuthorized
+            try? await Task.sleep(for: isDenied || hasTimedOut ? idlePollInterval : pollInterval)
         }
     }
     

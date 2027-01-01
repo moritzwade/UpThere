@@ -32,64 +32,83 @@ struct AutoRefreshTests {
         timeout: Duration,
         status: (Int) -> CLAuthorizationStatus,
         location: (Int) -> CLLocation?
-    ) async -> Int {
+    ) async -> (polls: Int, timeoutChanges: [Bool]) {
         var polls = 0
+        var timeoutChanges: [Bool] = []
         await UpThereViewModel.waitForLocation(
             timeout: timeout,
             pollInterval: .milliseconds(1),
+            idlePollInterval: .milliseconds(1),
             location: { location(polls) },
             status: {
                 polls += 1
                 return status(polls)
-            }
+            },
+            onTimeoutChange: { timeoutChanges.append($0) }
         )
-        return polls
+        return (polls, timeoutChanges)
     }
     
     @Test
     func testKnownLocationNeedsNoWait() async {
-        let polls = await pollsUntilDone(
+        let result = await pollsUntilDone(
             timeout: .seconds(60),
             status: { _ in .authorizedAlways },
             location: { _ in Self.frankfurt }
         )
-        #expect(polls == 0)
+        #expect(result.polls == 0)
     }
     
     @Test
     func testWaitsUntilLocationArrives() async {
-        let polls = await pollsUntilDone(
+        let result = await pollsUntilDone(
             timeout: .seconds(60),
             status: { _ in .authorizedAlways },
             location: { $0 >= 5 ? Self.frankfurt : nil }
         )
-        #expect(polls == 5)
+        #expect(result.polls == 5)
+        #expect(result.timeoutChanges.isEmpty)
     }
     
     @Test(arguments: [CLAuthorizationStatus.denied, .restricted])
-    func testDoesNotWaitWithoutAccess(status: CLAuthorizationStatus) async {
-        let polls = await pollsUntilDone(timeout: .seconds(60), status: { _ in status }, location: { _ in nil })
-        #expect(polls == 1)
+    func testKeepsWaitingUntilAccessIsGranted(status: CLAuthorizationStatus) async {
+        let result = await pollsUntilDone(
+            timeout: .seconds(60),
+            status: { $0 < 5 ? status : .authorizedAlways },
+            location: { $0 >= 7 ? Self.frankfurt : nil }
+        )
+        #expect(result.polls == 7)
+        #expect(result.timeoutChanges.isEmpty)
     }
     
     @Test
     func testPermissionDialogDoesNotCountTowardsTimeout() async {
-        // With a timeout of zero, only the undetermined status can keep the wait going
-        let polls = await pollsUntilDone(
+        let result = await pollsUntilDone(
             timeout: .zero,
-            status: { $0 < 5 ? .notDetermined : .denied },
-            location: { _ in nil }
+            status: { _ in .notDetermined },
+            location: { $0 >= 5 ? Self.frankfurt : nil }
         )
-        #expect(polls == 5)
+        #expect(result.timeoutChanges.isEmpty)
     }
     
     @Test
-    func testGivesUpAfterTimeout() async {
-        let polls = await pollsUntilDone(
-            timeout: .milliseconds(20),
+    func testReportsTimeoutOnceAndKeepsWaiting() async {
+        let result = await pollsUntilDone(
+            timeout: .zero,
             status: { _ in .authorizedAlways },
-            location: { _ in nil }
+            location: { $0 >= 5 ? Self.frankfurt : nil }
         )
-        #expect(polls >= 1)
+        #expect(result.polls == 5)
+        #expect(result.timeoutChanges == [true])
+    }
+    
+    @Test
+    func testAccessChangeResetsTimeout() async {
+        let result = await pollsUntilDone(
+            timeout: .zero,
+            status: { $0 < 3 ? .authorizedAlways : .denied },
+            location: { $0 >= 5 ? Self.frankfurt : nil }
+        )
+        #expect(result.timeoutChanges == [true, false])
     }
 }

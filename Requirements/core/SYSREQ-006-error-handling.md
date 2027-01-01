@@ -43,7 +43,8 @@ The application handles errors gracefully at all layers: network failures, API e
 
 - `UpThere/ViewModels/UpThereViewModel.swift` — Error state management
 - `UpThere/Views/FlightMapView.swift` — Error banner UI
-- `UpThere/Views/FlightListView.swift` — Empty state UI
+- `UpThere/Models/TrackingStatus.swift` — Reason why no flights are shown
+- `UpThere/Views/TrackingStatusView.swift` — Status on the map and in the list
 - `UpThere/Models/OpenSkyResponse.swift` — `OpenSkyError` enum
 - `UpThere/Services/FlightService.swift` — Error classification and logging
 
@@ -52,8 +53,8 @@ The application handles errors gracefully at all layers: network failures, API e
 1. All errors are captured in `viewModel.errorMessage: String?`
 2. The error banner is displayed on the map view when `errorMessage` is non-nil
 3. The error banner uses an orange background with an exclamation mark triangle icon
-4. The `errorMessage` is cleared at the start of each refresh attempt
-5. Empty flight lists show a dedicated empty state view
+4. The `errorMessage` is cleared when a refresh succeeds, so it does not flicker while retrying
+5. While no flights are shown, map and list show the `TrackingStatus`: finding location, no location access, location not found, loading, failed or no flights
 6. `OpenSkyError` provides human-readable `errorDescription` for all cases
 7. All errors are logged at the appropriate level (warning or error)
 
@@ -71,7 +72,8 @@ The application handles errors gracefully at all layers: network failures, API e
 | View | Element | Condition |
 |------|---------|-----------|
 | FlightMapView | Error banner | `viewModel.errorMessage != nil` |
-| FlightListView | Empty state overlay | `viewModel.flights.isEmpty && !viewModel.isLoading` |
+| FlightMapView | Status banner | No flights and no error |
+| FlightListView | Status placeholder | `viewModel.flights.isEmpty` |
 
 ## Error Banner
 
@@ -83,14 +85,11 @@ The error banner appears at the bottom of the map view:
 
 ## Empty State
 
-The empty state appears centered in the flight list:
-- Large airplane icon (60pt, secondary color)
-- "No Flights" title (title2, semibold)
-- "No flights detected in your area" subtitle (caption, secondary color)
+The empty state appears centered in the flight list as a `ContentUnavailableView`. It has a title, a message and an icon, or a progress indicator while finding the location or loading.
 
 ## Edge Cases
 
-- Error is cleared before each refresh attempt regardless of outcome
+- An error stays visible during a retry and is replaced by its result
 - Previous flight data remains visible when an error occurs (only the error banner is added)
 - Network errors include the underlying error's localized description
 - Auth errors during token refresh are logged but do not crash the app

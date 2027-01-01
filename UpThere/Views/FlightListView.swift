@@ -19,14 +19,13 @@ struct FlightListView: View {
     }
     
     var sortedFlights: [Flight] {
-        let location = viewModel.userLocation ?? LocationService.defaultLocation
-        
         switch sortOrder {
         case .callsign:
             return viewModel.filteredFlights.sorted { $0.callsign < $1.callsign }
         case .altitude:
             return viewModel.filteredFlights.sorted { ($0.baroAltitude ?? 0) > ($1.baroAltitude ?? 0) }
         case .distance:
+            guard let location = viewModel.userLocation else { return viewModel.filteredFlights }
             return viewModel.filteredFlights.sorted {
                 ($0.distanceKm(from: location) ?? .infinity) < ($1.distanceKm(from: location) ?? .infinity)
             }
@@ -63,9 +62,7 @@ struct FlightListView: View {
         }
         .overlay {
             if viewModel.flights.isEmpty {
-                if !viewModel.isLoading {
-                    emptyStateView
-                }
+                TrackingStatusPlaceholder(status: viewModel.trackingStatus)
             } else if viewModel.filteredFlights.isEmpty {
                 ContentUnavailableView.search(text: viewModel.searchText)
             }
@@ -88,20 +85,6 @@ struct FlightListView: View {
             }
         } label: {
             Image(systemName: "arrow.up.arrow.down")
-        }
-    }
-    
-    private var emptyStateView: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "airplane.circle")
-                .font(.system(size: 60))
-                .foregroundColor(.secondary)
-            Text("No Flights")
-                .font(.title2)
-                .fontWeight(.semibold)
-            Text("No flights detected in your area")
-                .font(.caption)
-                .foregroundColor(.secondary)
         }
     }
 }
@@ -159,7 +142,7 @@ struct FlightRowView: View {
             Spacer()
             
             VStack(alignment: .trailing, spacing: 4) {
-                if let distance = flight.distanceKm(from: userLocation ?? LocationService.defaultLocation) {
+                if let userLocation, let distance = flight.distanceKm(from: userLocation) {
                     Text("\(Int(distance)) km")
                         .font(.subheadline)
                         .fontWeight(.medium)
