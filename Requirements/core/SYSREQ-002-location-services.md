@@ -17,10 +17,10 @@ scenarios:
     when: Location updates are started
     then: The user's current GPS location is available for flight queries
   - id: SC-002-03
-    name: Fall back to default location when unauthorized
-    given: User has denied or not granted location permission
+    name: Load no flights without a location
+    given: User has denied location permission, or the location cannot be determined
     when: A flight refresh is triggered
-    then: The default location (San Francisco, 37.7749, -122.4194) is used for the bounding box
+    then: No request is sent, and the app explains that the location is missing and offers the system settings
   - id: SC-002-04
     name: Auto-start location on authorization grant
     given: User grants location permission after initially denying it
@@ -37,7 +37,7 @@ scenarios:
 
 ## Description
 
-The application uses CoreLocation to determine the user's geographic position for flight tracking queries. Location permission is requested automatically, and a default fallback location (San Francisco) is used when the user's location is unavailable.
+The application uses CoreLocation to determine the user's geographic position for flight tracking queries. Location permission is requested automatically. Without a location no flights are loaded, and the app says why.
 
 ## Source Files
 
@@ -45,17 +45,17 @@ The application uses CoreLocation to determine the user's geographic position fo
 
 ## Acceptance Criteria
 
-1. LocationService is a `@MainActor` class conforming to `ObservableObject`
+1. LocationService is an `@Observable` `@MainActor` class conforming to `LocationProviding`, so that tests can replace it
 2. Location permission is requested using the platform-appropriate method:
    - macOS: `requestAlwaysAuthorization()`
    - iOS: `requestWhenInUseAuthorization()`
-3. Location accuracy is set to `kCLLocationAccuracyHundredMeters`
-4. The current location is published via `@Published var currentLocation: CLLocation?`
-5. Authorization status is published via `@Published var authorizationStatus: CLAuthorizationStatus`
-6. Location errors are published via `@Published var locationError: Error?`
+3. Location accuracy and distance filter are set to `kCLLocationAccuracyHundredMeters`
+4. The current location is available as `var currentLocation: CLLocation?`
+5. Authorization status is available as `var authorizationStatus: CLAuthorizationStatus`
+6. Location errors are available as `var locationError: Error?`
 7. Location updates start automatically when authorization is granted
 8. Location updates stop when `stopUpdating()` is called
-9. A static default location (San Francisco: 37.7749, -122.4194) is available as fallback
+9. There is no fallback location
 
 ## Authorization Handling
 
@@ -66,16 +66,17 @@ The application uses CoreLocation to determine the user's geographic position fo
 
 The `CLAuthorizationStatus.isAuthorized` computed property handles platform-specific checks.
 
-## Default Location
+## Missing Location
 
-When the user's location is unavailable (permission denied, not yet determined, or location services disabled), the app falls back to:
+Without a location the app shows one of these states (`TrackingStatus`) and keeps waiting, so flights load as soon as the location is known:
 
-```
-Latitude:  37.7749
-Longitude: -122.4194
-```
+| State | Condition |
+|-------|-----------|
+| Finding location | Permission not answered yet, or access granted less than 10 seconds ago |
+| No location access | Access denied or restricted |
+| Location not found | Access granted, but no location within 10 seconds |
 
-This is San Francisco, California, USA.
+The last two offer a button to the system settings.
 
 ## Edge Cases
 
