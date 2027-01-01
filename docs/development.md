@@ -31,15 +31,18 @@ xcrun simctl shutdown <UDID>
 
 ### Usage
 ```swift
-AppLogger.flightService.debug("Fetching flights: \(url.absoluteString, privacy: .public)")
+AppLogger.flightService.info("Fetched \(flights.count, privacy: .public) flights")
 AppLogger.viewModel.info("Starting flight tracking")
 AppLogger.locationService.error("Location update failed: \(error.localizedDescription, privacy: .public)")
 ```
 
+Never log the user's coordinates, the bounding box or a URL that contains it, not even as
+`.private`. Log the path, the radius or the accuracy instead.
+
 ### Log Level Guide
 | Level | Use Case |
 |-------|----------|
-| `debug` | Verbose: URLs, coordinates, counts, token expiry, bounding box details |
+| `debug` | Verbose: request paths, search radius, location accuracy, counts, token expiry |
 | `info` | Key events: tracking start/stop, flights fetched, auth granted |
 | `warning` | Recoverable: token refresh, rate limits, missing location, unauthorized state |
 | `error` | Failures: network errors, auth failures, location failures, parsing errors |

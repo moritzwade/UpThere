@@ -141,4 +141,11 @@ struct BoundingBoxTests {
         #expect(boundingBox.minLongitude < 179.0)
         #expect(boundingBox.maxLongitude > 179.0)
     }
+    
+    @Test(arguments: [(0.0, 0.0), (37.7749, -122.4194), (-60.0, 170.0)])
+    func testApproximateRadiusDoesNotDependOnPlace(latitude: Double, longitude: Double) {
+        let boundingBox = BoundingBox.around(latitude: latitude, longitude: longitude, radiusKm: 150)
+        
+        #expect(boundingBox.approximateRadiusKm == 150)
+    }
 }

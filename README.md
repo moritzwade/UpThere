@@ -99,7 +99,7 @@ log stream --predicate 'subsystem == "com.moritzwade.upthere" && category == "Fl
 
 | Level | Use Case |
 |-------|----------|
-| `debug` | Verbose: request URLs, location coords, refresh counts |
+| `debug` | Verbose: request paths, location accuracy, refresh counts |
 | `info` | Key events: tracking start/stop, flights fetched, auth granted |
 | `warning` | Recoverable issues: token refresh, rate limits, missing location |
 | `error` | Failures: network errors, auth failures, location failures |
