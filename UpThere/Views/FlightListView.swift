@@ -117,6 +117,7 @@ struct FlightRowView: View {
                         .font(.title3)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("flightDetails")
             }
             
             VStack(alignment: .leading, spacing: 4) {

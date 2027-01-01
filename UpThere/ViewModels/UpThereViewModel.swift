@@ -101,13 +101,14 @@ class UpThereViewModel {
     init(
         settings: AppSettings = .shared,
         flightService: FlightService? = nil,
-        locationService: (any LocationProviding)? = nil
+        locationService: (any LocationProviding)? = nil,
+        routeService: FlightRouteService? = nil
     ) {
         self.settings = settings
         self.flightService = flightService
             ?? FlightService(credentials: ResolvedCredentials.resolve(from: settings))
         self.locationService = locationService ?? LocationService()
-        self.routeService = FlightRouteService(apiKey: settings.resolvedAviationStackKey)
+        self.routeService = routeService ?? FlightRouteService(apiKey: settings.resolvedAviationStackKey)
     }
     
     // MARK: - Public Methods

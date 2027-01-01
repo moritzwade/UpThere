@@ -8,8 +8,17 @@ struct UpThereApp: App {
             if AppEnvironment.isRunningTests {
                 Text("Running tests")
             } else {
-                ContentView(settings: .shared)
+                mainView
             }
         }
+    }
+    
+    private var mainView: some View {
+        #if DEBUG
+        if DemoMode.isActive {
+            return ContentView(settings: DemoMode.settings, viewModel: DemoMode.viewModel)
+        }
+        #endif
+        return ContentView(settings: .shared)
     }
 }

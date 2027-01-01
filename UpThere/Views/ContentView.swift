@@ -7,11 +7,12 @@ struct ContentView: View {
     @State private var showDetail = false
     @State private var columnVisibility = NavigationSplitViewVisibility.automatic
     @State private var isShowingSettings = false
+    @State private var selectedTab = AppTab.map
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
-    init(settings: AppSettings = .shared) {
+    init(settings: AppSettings = .shared, viewModel: UpThereViewModel? = nil) {
         self.settings = settings
-        self._viewModel = State(initialValue: UpThereViewModel(settings: settings))
+        self._viewModel = State(initialValue: viewModel ?? UpThereViewModel(settings: settings))
     }
     
     var body: some View {
@@ -41,7 +42,7 @@ struct ContentView: View {
                 }
             } else {
                 // iPhone: Tab-based navigation
-                TabView {
+                TabView(selection: $selectedTab) {
                     NavigationStack {
                         // The divider keeps the map from extending under the search field, which would be unreadable
                         VStack(spacing: 0) {
@@ -61,6 +62,7 @@ struct ContentView: View {
                     .tabItem {
                         Label("Map", systemImage: "map")
                     }
+                    .tag(AppTab.map)
                     
                     NavigationStack {
                         FlightListView(
@@ -77,6 +79,7 @@ struct ContentView: View {
                     .tabItem {
                         Label("Flights", systemImage: "airplane")
                     }
+                    .tag(AppTab.list)
                 }
             }
         }
@@ -97,7 +100,29 @@ struct ContentView: View {
         #if os(macOS)
         .toolbar { settingsToolbarItem }
         #endif
+        #if DEBUG
+        .task { await openDemoScreen() }
+        #endif
     }
+    
+    #if DEBUG
+    private func openDemoScreen() async {
+        guard let screen = DemoMode.screen else { return }
+        switch screen {
+        case .list:
+            selectedTab = .list
+        case .settings:
+            isShowingSettings = true
+        case .selected, .selectedInList, .details:
+            while viewModel.flights.isEmpty, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            viewModel.selectFlight(viewModel.flights.first)
+            if screen == .selectedInList { selectedTab = .list }
+            if screen == .details { showDetail = true }
+        }
+    }
+    #endif
     
     private let searchPrompt = "Callsign or airline"
     
@@ -111,4 +136,10 @@ struct ContentView: View {
             }
         }
     }
+}
+
+/// Tabs of the compact layout
+private enum AppTab {
+    case map
+    case list
 }

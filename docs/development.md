@@ -21,6 +21,20 @@ xcrun simctl io <UDID> screenshot /tmp/upthere.png
 xcrun simctl shutdown <UDID>
 ```
 
+To show synthetic flights around a fixed location instead, without network, account or
+location access, add `-demo` to the launch command:
+
+```bash
+xcrun simctl launch --terminate-running-process <UDID> com.moritzwade.upthere -demo
+```
+
+`-demoScreen list`, `selected`, `selectedInList`, `details` or `settings` opens that screen on
+launch, and `-upthere.mapStyle satellite` sets a setting by its storage key.
+
+On the Mac: `open -n <path>/UpThere.app --args -demo YES -demoScreen selected`. Without `YES`,
+macOS takes the last argument for a file to open and shows no window. The stored settings are neither read nor
+changed. This only exists in debug builds.
+
 - `booted` is ambiguous as soon as two simulators are running, so always use the UDID.
 - Use a simulated location in screenshots, never a real one.
 
