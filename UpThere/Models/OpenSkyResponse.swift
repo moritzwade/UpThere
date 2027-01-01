@@ -125,6 +125,11 @@ struct BoundingBox {
         )
     }
     
+    /// Radius in kilometers, for logs. Says nothing about where the box is.
+    var approximateRadiusKm: Int {
+        Int(((maxLatitude - minLatitude) / 2 * 111).rounded())
+    }
+    
     /// Query parameters for OpenSky API
     var queryItems: [URLQueryItem] {
         [

@@ -62,7 +62,8 @@ actor FlightService {
             throw OpenSkyError.rateLimited
         }
         let url = try buildURL(for: boundingBox)
-        AppLogger.flightService.debug("Fetching flights: \(url.absoluteString, privacy: .public)")
+        // The query contains the bounding box, and with it the user's location
+        AppLogger.flightService.debug("Fetching flights: \(url.path, privacy: .public), radius: \(boundingBox.approximateRadiusKm, privacy: .public) km")
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         
@@ -105,7 +106,7 @@ actor FlightService {
             default:
                 // Try to extract error message from response
                 if let errorText = String(data: data, encoding: .utf8), !errorText.isEmpty {
-                    AppLogger.flightService.error("OpenSky API error (\(httpResponse.statusCode, privacy: .public)): \(errorText, privacy: .public)")
+                    AppLogger.flightService.error("OpenSky API error (\(httpResponse.statusCode, privacy: .public)): \(errorText, privacy: .private)")
                 } else {
                     AppLogger.flightService.error("OpenSky API error (\(httpResponse.statusCode, privacy: .public)): no response body")
                 }
@@ -135,7 +136,7 @@ actor FlightService {
         
         guard httpResponse.statusCode == 200 else {
             if let errorText = String(data: data, encoding: .utf8), !errorText.isEmpty {
-                AppLogger.flightService.error("OpenSky API error after token refresh (\(httpResponse.statusCode, privacy: .public)): \(errorText, privacy: .public)")
+                AppLogger.flightService.error("OpenSky API error after token refresh (\(httpResponse.statusCode, privacy: .public)): \(errorText, privacy: .private)")
             } else {
                 AppLogger.flightService.error("OpenSky API error after token refresh (\(httpResponse.statusCode, privacy: .public)): no response body")
             }

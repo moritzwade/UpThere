@@ -71,7 +71,7 @@ extension LocationService: CLLocationManagerDelegate {
             self.locationError = nil
         }
         if let location = locations.last {
-            AppLogger.locationService.debug("Location update: \(location.coordinate.latitude, privacy: .public), \(location.coordinate.longitude, privacy: .public)")
+            AppLogger.locationService.debug("Location update received, accuracy: \(location.horizontalAccuracy, format: .fixed(precision: 0), privacy: .public) m")
         }
     }
     
