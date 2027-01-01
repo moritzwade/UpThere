@@ -113,13 +113,13 @@ struct ContentView: View {
             selectedTab = .list
         case .settings:
             isShowingSettings = true
-        case .selected, .selectedInList, .details:
+        case .selected, .selectedInList, .details, .lost:
             while viewModel.flights.isEmpty, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
             }
             viewModel.selectFlight(viewModel.flights.first)
             if screen == .selectedInList { selectedTab = .list }
-            if screen == .details { showDetail = true }
+            if screen == .details || screen == .lost { showDetail = true }
         }
     }
     #endif

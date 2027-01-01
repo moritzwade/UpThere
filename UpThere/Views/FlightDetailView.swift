@@ -17,6 +17,10 @@ struct FlightDetailView: View {
                     // Header
                     headerView
                     
+                    if viewModel.isSelectedFlightOutdated {
+                        outdatedNotice
+                    }
+                    
                     // Trail map
                     if let trail = viewModel.selectedFlightTrail, trail.isValid {
                         trailMapView(trail: trail)
@@ -117,6 +121,18 @@ struct FlightDetailView: View {
                 }
             }
         }
+    }
+    
+    /// Explains why the values no longer change
+    private var outdatedNotice: some View {
+        Label {
+            Text("No longer received. Last position at \(flight.lastContact, style: .time)")
+        } icon: {
+            Image(systemName: "antenna.radiowaves.left.and.right.slash")
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal)
     }
     
     // MARK: - Airline Info Helpers

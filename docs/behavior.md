@@ -36,6 +36,8 @@ described by the code and its tests.
 
 - An error stays visible until a refresh succeeds, so that it does not flicker with every retry.
 - Flights that are already loaded stay visible when a refresh fails.
+- A selected flight that is missing in new results stays selected with its last values, and the
+  details say when it was last received. Gaps in the reception are common.
 
 ## Settings and credentials
 
