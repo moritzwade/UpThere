@@ -1,0 +1,50 @@
+# Behavior and limits
+
+Reasons and API limits that are not obvious from the code. What the app does in detail is
+described by the code and its tests.
+
+## Location
+
+- Flights are only loaded around the user. Nothing is requested before the location is known,
+  and there is no fallback location, because it would show flights from the wrong area.
+- The app keeps waiting for the location, so flights load as soon as access is granted. After
+  10 seconds with access but without a location, it says so. The time the user takes to answer
+  the permission dialog does not count.
+- Panning or zooming the map sends no request.
+
+## OpenSky
+
+- `/states/all` works without an account. Anonymous data has a resolution of 10 seconds, so the
+  app refreshes at most every 10 seconds without credentials. Shorter intervals would only use
+  up the daily limit.
+- After a 429 response, no flight request is sent until the time in
+  `X-Rate-Limit-Retry-After-Seconds` has passed, or for 60 seconds if it is missing.
+- An access token is treated as expired 60 seconds early. After a 401 response it is renewed and
+  the request is repeated once.
+- States with fewer than 17 values, or without address, callsign or country, are skipped.
+- `/tracks/all?icao24=…&time=0` returns the track of the current flight. 404 means that there is
+  no track.
+
+## Trails
+
+- Trails of all flights are collected on the device from the normal refreshes and keep the last
+  5 minutes, so they cost no extra requests.
+- Only selecting a flight loads its complete track. If that fails or returns nothing usable, the
+  collected trail is shown.
+
+## Errors
+
+- An error stays visible until a refresh succeeds, so that it does not flicker with every retry.
+- Flights that are already loaded stay visible when a refresh fails.
+
+## Settings and credentials
+
+- Preferences are stored in `UserDefaults`, credentials in the Keychain. Values from the settings
+  win over the environment variables `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET` and
+  `AVIATIONSTACK_API_KEY`.
+- Credentials that an earlier version stored in `UserDefaults` are moved to the Keychain. If the
+  Keychain rejects one, the old value is kept and the move is tried again on the next launch.
+- `FlightService` gets `ResolvedCredentials`, a plain struct, because `AppSettings` is bound to
+  the main actor.
+- Without an AviationStack key there is no route. The airline comes from the local
+  `AirlineDatabase`.

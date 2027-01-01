@@ -44,7 +44,7 @@ jobs:
           while IFS= read -r file; do
             case "$file" in
               # Files that cannot affect the build or the tests
-              docs/*|Requirements/*|scripts/*|.opencode/*|*.md|.gitignore) ;;
+              docs/*|scripts/*|.opencode/*|*.md|.gitignore) ;;
               *) echo "Tests needed because of: $file"
                  run_tests=true
                  break ;;

@@ -6,7 +6,7 @@ Real-time airplane flight tracker for macOS and iOS.
 
 - Live flight tracking on an interactive map
 - Flight details: altitude, speed, heading, coordinates
-- Automatic refresh every 5 seconds
+- Automatic refresh every 5 seconds, or every 10 seconds without an OpenSky account
 - Adaptive UI: split view on iPad, tab view on iPhone
 
 ## Setup
@@ -58,11 +58,8 @@ open build/Debug/UpThere.app
 
 Run `scripts/check-local.sh` before every push. It runs all tests for iOS and macOS.
 Rules for contributors and AI agents are in [AGENTS.md](AGENTS.md), and commands for the
-simulator and logs in [docs/development.md](docs/development.md).
-
-## Requirements
-
-System, platform, and runtime requirements are documented in [`Requirements/`](Requirements/README.md) as Markdown files with structured YAML frontmatter. Each requirement includes Given/When/Then test scenarios for future automated test generation.
+simulator and logs in [docs/development.md](docs/development.md). Reasons behind the
+behavior and limits of the APIs are in [docs/behavior.md](docs/behavior.md).
 
 ## Runtime Requirements
 
