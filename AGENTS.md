@@ -18,9 +18,6 @@ with data from OpenSky, and details from AviationStack. The repo is public.
 4. **Never use `print()`.** Use `AppLogger`, and add logging to new features. Mark only
    values that are not sensitive as `privacy: .public`. Levels and commands:
    [docs/development.md](docs/development.md).
-5. **Keep `Requirements/` in sync with the code.** A PR that changes behavior updates the
-   requirement file, or adds one with the next free ID, and the index in
-   [`Requirements/README.md`](Requirements/README.md), which also describes the format.
 
 Different from the shared rules below:
 
@@ -143,7 +140,8 @@ UpThereTests/     tests, with TestHelpers/ (fixtures) and MockData/ (MockURLProt
 
 - `FlightService` is an `actor`. It gets OAuth2 tokens and refreshes them itself.
 - Platform-specific code uses `#if os(macOS)` and `#if os(iOS)`.
-- `project.yml` and `Requirements/README.md` conflict easily.
+- `project.yml` conflicts easily.
+- Why things work the way they do, and the limits of the APIs: [docs/behavior.md](docs/behavior.md).
 
 ## Build and test
 

@@ -37,7 +37,11 @@ AppLogger.locationService.error("Location update failed: \(error.localizedDescri
 ```
 
 Never log the user's coordinates, the bounding box or a URL that contains it, not even as
-`.private`. Log the path, the radius or the accuracy instead.
+`.private`. Log the path, the radius or the accuracy instead. The response text of a failed
+flight request can repeat the bounding box, so it is `.private`.
+
+When a request fails, Apple's own `com.apple.CFNetwork` log can contain the full URL with the
+bounding box. Filter by the subsystem `com.moritzwade.upthere` before sharing a log.
 
 ### Log Level Guide
 | Level | Use Case |
