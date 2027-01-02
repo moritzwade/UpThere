@@ -172,7 +172,7 @@ struct FlightAnnotationView: View {
     
     var body: some View {
         Button(action: onTapped) {
-            FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit, isSelected: isSelected)
+            FlightMapMarker(flight: flight, isSelected: isSelected)
                 .shadow(radius: 2)
                 .contentShape(Circle())
         }
@@ -199,7 +199,7 @@ struct SelectedFlightCard: View {
             HStack(spacing: 12) {
                 // Large text needs the whole width
                 if !dynamicTypeSize.isAccessibilitySize {
-                    FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit)
+                    FlightMarker(flight: flight)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(flight.formattedCallsign)
