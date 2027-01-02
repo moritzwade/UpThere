@@ -8,8 +8,16 @@ import os
 @MainActor
 class UpThereViewModel {
     // MARK: - Published State
-    var flights: [Flight] = []
-    var selectedFlight: Flight?
+    private(set) var flights: [Flight] = []
+    
+    /// The selected flight with its latest known values
+    private(set) var selectedFlight: Flight?
+    
+    /// Whether the selected flight is missing in the latest results, so its values are no longer updated
+    var isSelectedFlightOutdated: Bool {
+        guard let selectedFlight else { return false }
+        return !flights.contains { $0.id == selectedFlight.id }
+    }
     
     /// Text to filter flights by callsign or airline name
     var searchText = ""
@@ -174,11 +182,7 @@ class UpThereViewModel {
             let newFlights = try await flightService.fetchFlights(in: boundingBox)
             let fetchTime = Date()
             
-            // Update trails: add new positions for flights we just received
-            updateTrails(with: newFlights, at: fetchTime)
-            
-            self.flights = newFlights
-            lastUpdateTime = fetchTime
+            show(newFlights, at: fetchTime)
             // Kept until now, so that the message doesn't flicker with every automatic retry
             errorMessage = nil
             AppLogger.viewModel.debug("Refresh complete: \(self.flights.count, privacy: .public) flights, \(self.trails.count, privacy: .public) trails")
@@ -188,6 +192,30 @@ class UpThereViewModel {
         }
         
         isLoading = false
+    }
+    
+    /// Replace the shown flights with new results, and update what belongs to them
+    func show(_ newFlights: [Flight], at date: Date) {
+        updateTrails(with: newFlights, at: date)
+        updateSelection(with: newFlights, at: date)
+        flights = newFlights
+        lastUpdateTime = date
+    }
+    
+    /// Update the selected flight and continue its trail.
+    /// A flight that is missing in the results stays selected with its last known values.
+    private func updateSelection(with newFlights: [Flight], at date: Date) {
+        guard let selected = selectedFlight else { return }
+        guard let updated = newFlights.first(where: { $0.id == selected.id }) else {
+            if !isSelectedFlightOutdated {
+                AppLogger.viewModel.info("Selected flight \(selected.id, privacy: .public) is no longer in the results")
+            }
+            return
+        }
+        selectedFlight = updated
+        if let coordinate = updated.coordinate {
+            selectedFlightTrail?.append(date: date, coordinate: coordinate)
+        }
     }
     
     /// Update trails with new flight positions

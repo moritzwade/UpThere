@@ -50,10 +50,10 @@ enum DemoData {
     }
     
     /// Response of `/states/all`
-    static func states(at now: Date, since start: Date) -> [String: Any] {
+    static func states(at now: Date, since start: Date, without hidden: String? = nil) -> [String: Any] {
         let elapsed = now.timeIntervalSince(start)
         let time = Int(now.timeIntervalSince1970)
-        let states: [[Any]] = aircraft.map { item in
+        let states: [[Any]] = aircraft.filter { $0.icao24 != hidden }.map { item in
             let position = position(of: item, after: elapsed)
             let altitude: Any = item.altitude.map { max($0 + item.verticalRate * elapsed, 0) } ?? NSNull()
             return [

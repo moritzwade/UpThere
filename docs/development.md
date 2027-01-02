@@ -28,7 +28,7 @@ location access, add `-demo` to the launch command:
 xcrun simctl launch --terminate-running-process <UDID> com.moritzwade.upthere -demo
 ```
 
-`-demoScreen list`, `selected`, `selectedInList`, `details` or `settings` opens that screen on
+`-demoScreen list`, `selected`, `selectedInList`, `details`, `lost` or `settings` opens that screen on
 launch, and `-upthere.mapStyle satellite` sets a setting by its storage key.
 
 On the Mac: `open -n <path>/UpThere.app --args -demo YES -demoScreen selected`. Without `YES`,

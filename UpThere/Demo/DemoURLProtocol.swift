@@ -33,7 +33,8 @@ final class DemoURLProtocol: URLProtocol {
     static func responseBody(for url: URL, now: Date, start: Date) -> Data? {
         let json: [String: Any]?
         if url.path.hasSuffix("/states/all") {
-            json = DemoData.states(at: now, since: start)
+            let isLost = DemoMode.screen == .lost && now.timeIntervalSince(start) > 5
+            json = DemoData.states(at: now, since: start, without: isLost ? DemoData.aircraft[0].icao24 : nil)
         } else if url.path.hasSuffix("/tracks/all") {
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
             let icao24 = items?.first { $0.name == "icao24" }?.value ?? ""

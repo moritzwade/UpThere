@@ -17,6 +17,8 @@ enum DemoMode {
     /// The screen to open on launch, given as `-demoScreen <name>`, for example for images in PRs
     enum Screen: String {
         case list, settings, selected, selectedInList, details
+        /// Details of a flight that disappears from the results after a few seconds
+        case lost
     }
     
     nonisolated static var screen: Screen? {

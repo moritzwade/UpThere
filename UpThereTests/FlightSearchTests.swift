@@ -39,10 +39,10 @@ struct FlightSearchTests {
     @MainActor
     func testViewModelFiltersFlights() {
         let viewModel = UpThereViewModel()
-        viewModel.flights = [
+        viewModel.show([
             makeFlight(id: "a", callsign: "DLH441"),
             makeFlight(id: "b", callsign: "UAL1234")
-        ]
+        ], at: Date())
         #expect(viewModel.filteredFlights.count == 2)
         
         viewModel.searchText = "lufthansa"
