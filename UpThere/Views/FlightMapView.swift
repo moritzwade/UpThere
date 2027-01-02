@@ -67,15 +67,12 @@ struct FlightMapView: View {
                 MapScaleView()
             }
             
-            // All buttons share one stack, so the native map buttons can't overlap the custom ones
-            VStack {
+            // All buttons share one stack, so the native map buttons can't overlap the custom ones.
+            // Nothing is added to it while the app is used, so that no button moves.
+            VStack(spacing: 12) {
                 HStack {
                     Spacer()
                     VStack(spacing: 12) {
-                        // Details button - shown when a flight is selected
-                        if viewModel.selectedFlight != nil {
-                            detailsButton
-                        }
                         refreshButton
                         MapUserLocationButton(scope: mapScope)
                         MapCompass(scope: mapScope)
@@ -83,6 +80,15 @@ struct FlightMapView: View {
                     .buttonBorderShape(.circle)
                 }
                 Spacer()
+                if let flight = viewModel.selectedFlight {
+                    SelectedFlightCard(
+                        flight: flight,
+                        settings: settings,
+                        isOutdated: viewModel.isSelectedFlightOutdated
+                    ) {
+                        showDetail = true
+                    }
+                }
                 if let error = viewModel.errorMessage {
                     errorBanner(message: error)
                 } else if viewModel.trackingStatus != .showingFlights {
@@ -90,6 +96,7 @@ struct FlightMapView: View {
                 }
             }
             .padding()
+            .padding(.bottom, Self.legalLinkHeight)
         }
         .mapScope(mapScope)
         .navigationTitle("Flights")
@@ -109,16 +116,8 @@ struct FlightMapView: View {
         }
     }
     
-    private var detailsButton: some View {
-        Button {
-            showDetail = true
-        } label: {
-            Image(systemName: "info.circle")
-                .font(.title2)
-                .padding(10)
-                .background(.regularMaterial, in: Circle())
-        }
-    }
+    /// Kept free at the bottom for the Apple Maps logo and legal link
+    private static let legalLinkHeight: CGFloat = 16
     
     private var refreshButton: some View {
         Button {
@@ -126,16 +125,19 @@ struct FlightMapView: View {
                 await viewModel.refreshFlights()
             }
         } label: {
-            if viewModel.isLoading {
-                ProgressView()
-                    .frame(width: 44, height: 44)
-            } else {
+            // Both are always there, so that the size stays the same
+            ZStack {
                 Image(systemName: "arrow.clockwise")
                     .font(.title2)
-                    .padding(10)
-                    .background(.regularMaterial, in: Circle())
+                    .opacity(viewModel.isLoading ? 0 : 1)
+                ProgressView()
+                    .controlSize(.small)
+                    .opacity(viewModel.isLoading ? 1 : 0)
             }
+            .frame(width: 44, height: 44)
+            .background(.regularMaterial, in: Circle())
         }
+        .accessibilityLabel("Refresh flights")
         .disabled(viewModel.userLocation == nil)
     }
     
@@ -176,5 +178,57 @@ struct FlightAnnotationView: View {
                     .stroke(isSelected ? Color.orange : Color.gray.opacity(0.3), lineWidth: isSelected ? 3 : 1)
             }
             .shadow(radius: 2)
+    }
+}
+
+/// Shows at the bottom of the map which flight is selected, and opens its details
+struct SelectedFlightCard: View {
+    let flight: Flight
+    @Bindable var settings: AppSettings
+    let isOutdated: Bool
+    let onShowDetails: () -> Void
+    
+    var body: some View {
+        Button(action: onShowDetails) {
+            HStack(spacing: 12) {
+                Image(systemName: "airplane")
+                    .font(.title2)
+                    .foregroundStyle(.orange)
+                    .rotationEffect(.degrees(flight.iconRotationDegrees))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(flight.formattedCallsign)
+                        .font(.headline)
+                    if let values {
+                        Text(values)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Text("Details")
+                    .font(.subheadline)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .frame(maxWidth: 420)
+        .accessibilityIdentifier("selectedFlightCard")
+    }
+    
+    private var values: String? {
+        if isOutdated { return "No longer received" }
+        let values = [
+            flight.altitudeText(in: settings.altitudeUnit),
+            flight.speedText(in: settings.speedUnit)
+        ].compactMap { $0 }
+        return values.isEmpty ? nil : values.joined(separator: " · ")
     }
 }

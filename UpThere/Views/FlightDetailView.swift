@@ -64,18 +64,18 @@ struct FlightDetailView: View {
                     // Position
                     Group {
                         Text("Position").font(.headline)
-                        if let altitude = settings.altitudeUnit == .meters ? flight.baroAltitude : flight.altitudeFeet {
+                        if let altitude = flight.altitudeText(in: settings.altitudeUnit) {
                             HStack {
                                 Text("Altitude:")
                                 Spacer()
-                                Text("\(Int(altitude).formatted()) \(settings.altitudeUnit.symbol)").fontWeight(.medium)
+                                Text(altitude).fontWeight(.medium)
                             }
                         }
-                        if let speed = settings.speedUnit == .kmh ? flight.speedKmh : flight.speedKnots {
+                        if let speed = flight.speedText(in: settings.speedUnit) {
                             HStack {
                                 Text("Speed:")
                                 Spacer()
-                                Text("\(Int(speed)) \(settings.speedUnit.symbol)").fontWeight(.medium)
+                                Text(speed).fontWeight(.medium)
                             }
                         }
                         if let track = flight.trueTrack {

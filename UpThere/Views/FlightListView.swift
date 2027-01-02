@@ -107,35 +107,18 @@ struct FlightRowView: View {
                 .rotationEffect(.degrees(flight.iconRotationDegrees))
                 .frame(width: 40)
             
-            // Selection indicator (info button for selected flights)
-            if isSelected {
-                Button {
-                    showDetail = true
-                } label: {
-                    Image(systemName: "info.circle")
-                        .foregroundColor(.orange)
-                        .font(.title3)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("flightDetails")
-            }
-            
             VStack(alignment: .leading, spacing: 4) {
                 Text(flight.formattedCallsign)
                     .font(.headline)
                     .fontWeight(.bold)
                 
                 HStack(spacing: 8) {
-                    if let altitude = settings.altitudeUnit == .meters ? flight.baroAltitude : flight.altitudeFeet {
-                        Label("\(Int(altitude).formatted()) \(settings.altitudeUnit.symbol)", systemImage: "arrow.up.and.down")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                    if let altitude = flight.altitudeText(in: settings.altitudeUnit) {
+                        valueLabel(altitude, systemImage: "arrow.up.and.down")
                     }
                     
-                    if let speed = settings.speedUnit == .kmh ? flight.speedKmh : flight.speedKnots {
-                        Label("\(Int(speed)) \(settings.speedUnit.symbol)", systemImage: "speedometer")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                    if let speed = flight.speedText(in: settings.speedUnit) {
+                        valueLabel(speed, systemImage: "speedometer")
                     }
                 }
             }
@@ -153,11 +136,42 @@ struct FlightRowView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
+            
+            // The place is always reserved, so that the text doesn't move with the selection
+            ZStack {
+                if isSelected {
+                    Button {
+                        showDetail = true
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .foregroundColor(.orange)
+                            .font(.title3)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Details")
+                    .accessibilityIdentifier("flightDetails")
+                }
+            }
+            .frame(width: 32)
+            .frame(minHeight: 32)
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
         .onTapGesture {
             onTapped()
         }
+    }
+    
+    /// Not a `Label`, because a list adds wide spacing to it and breaks the unit into the next line
+    private func valueLabel(_ text: String, systemImage: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: systemImage)
+            Text(text)
+                .lineLimit(1)
+        }
+        .font(.caption)
+        .foregroundColor(.secondary)
     }
 }
