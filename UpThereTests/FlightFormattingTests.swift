@@ -4,11 +4,11 @@ import Testing
 @testable import UpThere
 
 struct FlightFormattingTests {
-    private func flight(altitude: Any, speed: Any) throws -> Flight {
+    private func flight(altitude: Any, speed: Any, onGround: Bool = false, verticalRate: Any = 0.0) throws -> Flight {
         try #require(Flight(
             from: [
-                "a", "TEST1", "Germany", 0, 0, 8.0, 50.0, altitude, false, speed,
-                90.0, 0.0, NSNull(), altitude, NSNull(), false, 0
+                "a", "TEST1", "Germany", 0, 0, 8.0, 50.0, altitude, onGround, speed,
+                90.0, verticalRate, NSNull(), altitude, NSNull(), false, 0
             ],
             lastUpdate: Date()
         ))
@@ -39,5 +39,39 @@ struct FlightFormattingTests {
         )
         let empty = try flight(altitude: NSNull(), speed: NSNull())
         #expect(empty.accessibilityText(altitudeUnit: .meters, speedUnit: .kmh) == "TEST1")
+    }
+    
+    @Test
+    func testFlightOnTheGroundHasNoAltitude() throws {
+        let flight = try flight(altitude: 100.0, speed: 1.0, onGround: true, verticalRate: 5.0)
+        #expect(flight.altitudeText(in: .meters) == "On ground")
+        #expect(flight.verticalTrend == nil)
+        #expect(AltitudeBand(flight: flight, unit: .meters) == .groundOrUnknown)
+        #expect(flight.accessibilityText(altitudeUnit: .meters, speedUnit: .kmh).contains("on the ground"))
+    }
+    
+    @Test
+    func testVerticalTrend() throws {
+        #expect(try flight(altitude: 1.0, speed: 1.0, verticalRate: 5.0).verticalTrend == .climbing)
+        #expect(try flight(altitude: 1.0, speed: 1.0, verticalRate: -5.0).verticalTrend == .descending)
+        #expect(try flight(altitude: 1.0, speed: 1.0, verticalRate: 0.3).verticalTrend == .level)
+        #expect(try flight(altitude: 1.0, speed: 1.0, verticalRate: NSNull()).verticalTrend == nil)
+    }
+    
+    @Test
+    func testAltitudeBandsUseTheLimitsOfTheUnit() throws {
+        // 3,020 m are 9,908 ft: already medium in meters, still low in feet, as the legend says
+        let flight = try flight(altitude: 3_020.0, speed: 1.0)
+        #expect(AltitudeBand(flight: flight, unit: .meters) == .medium)
+        #expect(AltitudeBand(flight: flight, unit: .feet) == .low)
+        #expect(AltitudeBand(flight: try self.flight(altitude: 9_000.0, speed: 1.0), unit: .meters) == .high)
+        #expect(AltitudeBand(flight: try self.flight(altitude: NSNull(), speed: 1.0), unit: .meters) == .groundOrUnknown)
+    }
+    
+    @Test
+    func testPositionIsRounded() throws {
+        let text = try #require(try flight(altitude: 1.0, speed: 1.0).positionText)
+        #expect(text.hasSuffix("°\u{00A0}E"))
+        #expect(text.contains("°\u{00A0}N"))
     }
 }

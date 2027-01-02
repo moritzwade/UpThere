@@ -175,10 +175,7 @@ struct FlightRowView: View {
     }
     
     private var icon: some View {
-        Image(systemName: "airplane")
-            .font(.title2)
-            .foregroundColor(.orange)
-            .rotationEffect(.degrees(flight.iconRotationDegrees))
+        FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit, font: .subheadline)
     }
     
     private var callsign: some View {
@@ -226,8 +223,9 @@ struct FlightRowView: View {
         }
     }
     
+    /// The country of registration, which says nothing about where the flight started
     private var country: some View {
-        Text(flight.originCountry)
+        Text("Reg. \(flight.originCountry)")
             .font(.caption)
             .foregroundColor(.secondary)
     }
