@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 
 /// Represents a flight detected by OpenSky Network
-struct Flight: Identifiable, Hashable {
+struct Flight: Identifiable, Hashable, Codable {
     /// Unique identifier (ICAO24)
     let id: String
     

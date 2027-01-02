@@ -42,7 +42,12 @@ class UpThereViewModel {
     
     var isLoading = false
     var errorMessage: String?
-    var lastUpdateTime: Date?
+    
+    /// When the shown flights were loaded
+    private(set) var lastUpdateTime: Date?
+    
+    /// Whether the last request failed and the shown flights are from an earlier one
+    private(set) var isShowingOldFlights = false
     
     /// Flight trails keyed by ICAO24
     var trails: [String: FlightTrail] = [:]
@@ -64,6 +69,8 @@ class UpThereViewModel {
     private let locationService: any LocationProviding
     private let routeService: FlightRouteService
     private let settings: AppSettings
+    private let flightCache: FlightCache?
+    private let now: () -> Date
     
     // MARK: - Configuration
     /// Search radius in kilometers (default 200km)
@@ -110,14 +117,21 @@ class UpThereViewModel {
     private var hasLocationTimedOut = false
     private var settingsObserverTask: Task<Void, Never>?
     
+    /// Removes old flights when they reach the age limit, also if no refresh happens
+    private var expiryTask: Task<Void, Never>?
+    
     // MARK: - Initialization
     init(
         settings: AppSettings = .shared,
         flightService: FlightService? = nil,
         locationService: (any LocationProviding)? = nil,
-        routeService: FlightRouteService? = nil
+        routeService: FlightRouteService? = nil,
+        flightCache: FlightCache? = .shared,
+        now: @escaping () -> Date = Date.init
     ) {
         self.settings = settings
+        self.flightCache = flightCache
+        self.now = now
         self.flightService = flightService
             ?? FlightService(credentials: ResolvedCredentials.resolve(from: settings))
         self.locationService = locationService ?? LocationService()
@@ -160,6 +174,8 @@ class UpThereViewModel {
         stopAutoRefresh()
         settingsObserverTask?.cancel()
         settingsObserverTask = nil
+        expiryTask?.cancel()
+        expiryTask = nil
         locationService.stopUpdating()
         trails.removeAll()
         selectedFlightTrail = nil
@@ -185,15 +201,17 @@ class UpThereViewModel {
             AppLogger.viewModel.debug("Fetching flights in bounding box")
             
             let newFlights = try await flightService.fetchFlights(in: boundingBox)
-            let fetchTime = Date()
+            let fetchTime = now()
             
             show(newFlights, at: fetchTime)
             // Kept until now, so that the message doesn't flicker with every automatic retry
             errorMessage = nil
+            await flightCache?.save(CachedFlights(date: fetchTime, flights: newFlights))
             AppLogger.viewModel.debug("Refresh complete: \(self.flights.count, privacy: .public) flights, \(self.trails.count, privacy: .public) trails")
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = RefreshErrorMessage.text(for: error)
             AppLogger.viewModel.error("Refresh failed: \(error.localizedDescription, privacy: .public)")
+            await showOldFlights(near: location)
         }
         
         isLoading = false
@@ -205,6 +223,42 @@ class UpThereViewModel {
         updateSelection(with: newFlights, at: date)
         flights = newFlights
         lastUpdateTime = date
+        isShowingOldFlights = false
+        expiryTask?.cancel()
+    }
+    
+    /// Keep the loaded flights after a failed request, or use the stored ones, up to the age limit
+    private func showOldFlights(near location: CLLocation) async {
+        if flights.isEmpty, let cached = await flightCache?.load(now: now()) {
+            let radius = settings.searchRadius.rawValue
+            let nearby = cached.flights.filter { ($0.distanceKm(from: location) ?? .infinity) <= radius }
+            AppLogger.viewModel.info("\(nearby.count, privacy: .public) of the stored flights are in the area")
+            if !nearby.isEmpty {
+                flights = nearby
+                lastUpdateTime = cached.date
+            }
+        }
+        guard !flights.isEmpty, let date = lastUpdateTime else { return }
+        guard CachedFlights.isUsable(date: date, now: now()) else {
+            removeOldFlights()
+            return
+        }
+        isShowingOldFlights = true
+        
+        let remaining = CachedFlights.maximumAge - now().timeIntervalSince(date)
+        expiryTask?.cancel()
+        expiryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(remaining))
+            guard !Task.isCancelled else { return }
+            self?.removeOldFlights()
+        }
+    }
+    
+    private func removeOldFlights() {
+        AppLogger.viewModel.info("Removed flights that are too old")
+        flights = []
+        trails.removeAll()
+        isShowingOldFlights = false
     }
     
     /// Update the selected flight and continue its trail.

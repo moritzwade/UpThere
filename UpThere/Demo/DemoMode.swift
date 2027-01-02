@@ -19,6 +19,8 @@ enum DemoMode {
         case list, settings, selected, selectedInList, details
         /// Details of a flight that disappears from the results after a few seconds
         case lost
+        /// Every request after the first few seconds fails
+        case offline
     }
     
     nonisolated static var screen: Screen? {
@@ -37,16 +39,23 @@ enum DemoMode {
         return makeViewModel(settings: settings)
     }()
     
-    static func makeViewModel(settings: AppSettings) -> UpThereViewModel {
+    static func makeViewModel(
+        settings: AppSettings,
+        flightCache: FlightCache? = nil,
+        protocolClass: URLProtocol.Type = DemoURLProtocol.self,
+        now: @escaping () -> Date = Date.init
+    ) -> UpThereViewModel {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [DemoURLProtocol.self]
+        configuration.protocolClasses = [protocolClass]
         let session = URLSession(configuration: configuration)
         let noCredentials = ResolvedCredentials(clientId: nil, clientSecret: nil, sourceDescription: "demo mode")
         return UpThereViewModel(
             settings: settings,
             flightService: FlightService(credentials: noCredentials, session: session),
             locationService: DemoLocationService(),
-            routeService: FlightRouteService(apiKey: nil, session: session)
+            routeService: FlightRouteService(apiKey: nil, session: session),
+            flightCache: flightCache,
+            now: now
         )
     }
 }

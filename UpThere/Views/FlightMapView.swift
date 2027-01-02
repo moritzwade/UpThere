@@ -150,8 +150,14 @@ struct FlightMapView: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(Color.highlight)
                 .accessibilityHidden(true)
-            Text(message)
-                .font(.subheadline)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(message)
+                if viewModel.isShowingOldFlights, let date = viewModel.lastUpdateTime {
+                    OldFlightsText(date: date)
+                        .fontWeight(.semibold)
+                }
+            }
+            .font(.subheadline)
             Spacer()
         }
         .padding()
@@ -175,6 +181,8 @@ struct FlightAnnotationView: View {
     var body: some View {
         Button(action: onTapped) {
             FlightMapMarker(flight: flight, isSelected: isSelected)
+                // Flights from an earlier request are no longer where they are shown
+                .opacity(viewModel.isShowingOldFlights ? 0.6 : 1)
                 .shadow(radius: 2)
                 .contentShape(Circle())
         }
