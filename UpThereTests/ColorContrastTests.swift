@@ -23,8 +23,8 @@ struct ColorContrastTests {
     
     @Test(arguments: AltitudeBand.allCases)
     func testPlaneIsVisibleOnTheMarker(band: AltitudeBand) {
-        #expect(contrast(.white, band.color, .light) >= 4.5)
-        #expect(contrast(.white, band.color, .dark) >= 4.5)
+        #expect(contrast(band.symbolColor, band.color, .light) >= 4.5)
+        #expect(contrast(band.symbolColor, band.color, .dark) >= 4.5)
     }
     
     @Test(arguments: [Color.highlight, Color("AccentColor")])
