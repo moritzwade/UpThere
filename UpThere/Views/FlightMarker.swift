@@ -1,14 +1,24 @@
 import SwiftUI
 
 extension AltitudeBand {
-    /// Dark enough for a white symbol (contrast of at least 4.5:1), in light and in dark mode.
-    /// Orange is not used, it marks the selection.
+    /// A scale from blue to yellow that also gets brighter with the altitude, so that it does not
+    /// depend on telling red from green. Orange is not used, it marks the selection.
     var color: Color {
         switch self {
-        case .high: Color(red: 0.43, green: 0.16, blue: 0.85)
-        case .medium: Color(red: 0.06, green: 0.46, blue: 0.43)
-        case .low: Color(red: 0.60, green: 0.36, blue: 0.02)
+        case .veryHigh: Color(red: 0.99, green: 0.87, blue: 0.15)
+        case .high: Color(red: 0.52, green: 0.78, blue: 0.30)
+        case .medium: Color(red: 0.05, green: 0.62, blue: 0.62)
+        case .low: Color(red: 0.13, green: 0.42, blue: 0.78)
+        case .veryLow: Color(red: 0.18, green: 0.18, blue: 0.58)
         case .groundOrUnknown: Color(red: 0.35, green: 0.38, blue: 0.43)
+        }
+    }
+    
+    /// Color of the plane on top of `color`, with a contrast of at least 4.5:1
+    var symbolColor: Color {
+        switch self {
+        case .veryHigh, .high, .medium: .black
+        case .low, .veryLow, .groundOrUnknown: .white
         }
     }
 }
@@ -20,13 +30,15 @@ struct FlightMarker: View {
     var font: Font = .title3
     var isSelected = false
     
+    private var band: AltitudeBand { AltitudeBand(flight: flight, unit: altitudeUnit) }
+    
     var body: some View {
         Image(systemName: "airplane")
             .font(font)
-            .foregroundStyle(.white)
+            .foregroundStyle(band.symbolColor)
             .rotationEffect(.degrees(flight.iconRotationDegrees))
             .padding(6)
-            .background(AltitudeBand(flight: flight, unit: altitudeUnit).color, in: Circle())
+            .background(band.color, in: Circle())
             .overlay { Circle().stroke(.white, lineWidth: 1.5) }
             .overlay {
                 if isSelected {

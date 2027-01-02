@@ -64,7 +64,10 @@ struct FlightFormattingTests {
         let flight = try flight(altitude: 3_020.0, speed: 1.0)
         #expect(AltitudeBand(flight: flight, unit: .meters) == .medium)
         #expect(AltitudeBand(flight: flight, unit: .feet) == .low)
-        #expect(AltitudeBand(flight: try self.flight(altitude: 9_000.0, speed: 1.0), unit: .meters) == .high)
+        #expect(AltitudeBand(flight: try self.flight(altitude: 9_000.0, speed: 1.0), unit: .meters) == .veryHigh)
+        #expect(AltitudeBand(flight: try self.flight(altitude: 8_999.0, speed: 1.0), unit: .meters) == .high)
+        #expect(AltitudeBand(flight: try self.flight(altitude: 1_500.0, speed: 1.0), unit: .meters) == .low)
+        #expect(AltitudeBand(flight: try self.flight(altitude: 1_499.0, speed: 1.0), unit: .meters) == .veryLow)
         #expect(AltitudeBand(flight: try self.flight(altitude: NSNull(), speed: 1.0), unit: .meters) == .groundOrUnknown)
     }
     
