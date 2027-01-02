@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var columnVisibility = NavigationSplitViewVisibility.automatic
     @State private var isShowingSettings = false
     @State private var isShowingFavorites = false
+    @State private var isShowingPlaces = false
     @State private var selectedTab = AppTab.map
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
@@ -36,7 +37,8 @@ struct ContentView: View {
                         viewModel: viewModel,
                         settings: settings,
                         onFlightTapped: { viewModel.selectFlight($0) },
-                        showDetail: $showDetail
+                        showDetail: $showDetail,
+                        onShowPlaces: { isShowingPlaces = true }
                     )
                     #if os(iOS)
                     .toolbar { settingsToolbarItem }
@@ -50,7 +52,8 @@ struct ContentView: View {
                             viewModel: viewModel,
                             settings: settings,
                             onFlightTapped: { viewModel.selectFlight($0) },
-                            showDetail: $showDetail
+                            showDetail: $showDetail,
+                            onShowPlaces: { isShowingPlaces = true }
                         )
                         #if os(iOS)
                         .safeAreaInset(edge: .top, spacing: 0) {
@@ -126,6 +129,9 @@ struct ContentView: View {
             .frame(minWidth: 360, minHeight: 400)
             #endif
         }
+        .sheet(isPresented: $isShowingPlaces) {
+            PlacesView(viewModel: viewModel)
+        }
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(settings: settings)
         }
@@ -145,8 +151,10 @@ struct ContentView: View {
             selectedTab = .list
         case .settings:
             isShowingSettings = true
-        case .offline, .favoritesOnMap:
+        case .offline, .favoritesOnMap, .place:
             break
+        case .places:
+            isShowingPlaces = true
         case .favorites:
             selectedTab = .favorites
             isShowingFavorites = horizontalSizeClass == .regular

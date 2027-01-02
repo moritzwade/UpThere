@@ -5,12 +5,16 @@ described by the code and its tests.
 
 ## Location
 
-- Flights are only loaded around the user. Nothing is requested before the location is known,
-  and there is no fallback location, because it would show flights from the wrong area.
+- Flights are only loaded around the user, or around a saved place that the user has chosen.
+  Nothing is requested before the location is known, and there is no fallback location, because it would show flights from the wrong area.
 - The app keeps waiting for the location, so flights load as soon as access is granted. After
   10 seconds with access but without a location, it says so. The time the user takes to answer
   the permission dialog does not count.
 - Panning or zooming the map sends no request.
+- Switching the place removes all flights at once, and a response for the previous place is
+  discarded, so that no flight looks as if it was somewhere else.
+- Places are stored in `UserDefaults` and never logged. Searching for one sends the search text to
+  Apple Maps.
 
 ## OpenSky
 

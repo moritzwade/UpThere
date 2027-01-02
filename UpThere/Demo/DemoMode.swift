@@ -23,6 +23,8 @@ enum DemoMode {
         case offline
         /// Some flights are favorites
         case favorites, favoritesOnMap, favoritesInList
+        /// The list of places, and the map with a chosen place
+        case places, place
     }
     
     nonisolated static var screen: Screen? {
@@ -45,7 +47,8 @@ enum DemoMode {
         settings: AppSettings,
         flightCache: FlightCache? = nil,
         protocolClass: URLProtocol.Type = DemoURLProtocol.self,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        locationService: (any LocationProviding)? = nil
     ) -> UpThereViewModel {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [protocolClass]
@@ -54,10 +57,12 @@ enum DemoMode {
         return UpThereViewModel(
             settings: settings,
             flightService: FlightService(credentials: noCredentials, session: session),
-            locationService: DemoLocationService(),
+            locationService: locationService ?? DemoLocationService(),
             routeService: FlightRouteService(apiKey: nil, session: session),
             flightCache: flightCache,
             favorites: demoFavorites(),
+            places: demoPlaces(),
+            placeSearch: DemoPlaceSearch(),
             now: now
         )
     }
@@ -70,6 +75,18 @@ private func demoFavorites() -> FavoritesStore {
         store.toggle(Favorite(kind: .callsign, value: "AFR3EF"))
         store.toggle(Favorite(kind: .aircraft, value: "demo05", seenAs: "DLH5IJ"))
         store.toggle(Favorite(kind: .callsign, value: "SAS7XY"))
+    }
+    return store
+}
+
+@MainActor
+private func demoPlaces() -> PlacesStore {
+    let store = PlacesStore.ephemeral()
+    if DemoMode.screen == .places || DemoMode.screen == .place {
+        let airport = SavedPlace(name: "Hamburg Airport", latitude: 53.630, longitude: 9.988)
+        store.add(airport)
+        store.add(SavedPlace(name: "Munich Airport", latitude: 48.354, longitude: 11.786))
+        store.select(airport)
     }
     return store
 }

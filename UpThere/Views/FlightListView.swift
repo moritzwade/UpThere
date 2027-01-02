@@ -25,7 +25,7 @@ struct FlightListView: View {
         case .altitude:
             return viewModel.filteredFlights.sorted { ($0.baroAltitude ?? 0) > ($1.baroAltitude ?? 0) }
         case .distance:
-            guard let location = viewModel.userLocation else { return viewModel.filteredFlights }
+            guard let location = viewModel.searchCenter else { return viewModel.filteredFlights }
             return viewModel.filteredFlights.sorted {
                 ($0.distanceKm(from: location) ?? .infinity) < ($1.distanceKm(from: location) ?? .infinity)
             }
@@ -46,7 +46,7 @@ struct FlightListView: View {
             ForEach(sortedFlights) { flight in
                 FlightRowView(
                     flight: flight,
-                    userLocation: viewModel.userLocation,
+                    center: viewModel.searchCenter,
                     settings: settings,
                     isSelected: viewModel.isSelected(flight.id),
                     isFavorite: viewModel.favorites.isFavorite(flight),
@@ -104,7 +104,8 @@ struct FlightListView: View {
 /// Row view for a single flight in the list
 struct FlightRowView: View {
     let flight: Flight
-    let userLocation: CLLocation?
+    /// The user or the chosen place
+    let center: CLLocation?
     @Bindable var settings: AppSettings
     let isSelected: Bool
     let isFavorite: Bool
@@ -114,7 +115,7 @@ struct FlightRowView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     private var distanceKm: Double? {
-        userLocation.flatMap { flight.distanceKm(from: $0) }
+        center.flatMap { flight.distanceKm(from: $0) }
     }
     
     var body: some View {

@@ -10,9 +10,15 @@ struct FlightMapView: View {
     @Bindable var settings: AppSettings
     var onFlightTapped: FlightSelectionHandler?
     @Binding var showDetail: Bool
+    var onShowPlaces: () -> Void = {}
     
     @State private var cameraPosition: MapCameraPosition = .automatic
-    @State private var hasInitialLocationSet = false
+    /// What the camera was last centered on, so that it only moves when that changes
+    @State private var centeredArea: Area?
+    
+    private struct Area: Equatable {
+        let placeID: SavedPlace.ID?
+    }
     @Namespace private var mapScope
     
     var body: some View {
@@ -29,6 +35,12 @@ struct FlightMapView: View {
                                     .stroke(.white, lineWidth: 2)
                             }
                     }
+                }
+                
+                // Chosen place
+                if let place = viewModel.places.selected {
+                    Marker(place.name, systemImage: "mappin", coordinate: place.location.coordinate)
+                        .tint(Color.accentColor)
                 }
                 
                 // Flight trails (polylines) - accumulated 5-minute trails
@@ -76,6 +88,7 @@ struct FlightMapView: View {
                     Spacer()
                     VStack(spacing: 12) {
                         refreshButton
+                        placesButton
                         MapUserLocationButton(scope: mapScope)
                         MapCompass(scope: mapScope)
                     }
@@ -105,15 +118,16 @@ struct FlightMapView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .task(id: viewModel.userLocation) {
-            // Center on user location when first available
-            if !hasInitialLocationSet, let location = viewModel.userLocation {
+        .task(id: viewModel.searchCenter) {
+            // Center when the location is first available, and when another place is chosen
+            let area = Area(placeID: viewModel.places.selected?.id)
+            if centeredArea != area, let location = viewModel.searchCenter {
                 cameraPosition = .region(MKCoordinateRegion(
                     center: location.coordinate,
                     latitudinalMeters: 150_000,
                     longitudinalMeters: 150_000
                 ))
-                hasInitialLocationSet = true
+                centeredArea = area
             }
         }
     }
@@ -142,7 +156,19 @@ struct FlightMapView: View {
         // The button has a fixed size, like the map buttons of the system
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel("Refresh flights")
-        .disabled(viewModel.userLocation == nil)
+        .disabled(viewModel.searchCenter == nil)
+    }
+    
+    private var placesButton: some View {
+        Button(action: onShowPlaces) {
+            Image(systemName: viewModel.places.selected == nil ? "mappin.and.ellipse" : "mappin.circle.fill")
+                .font(.title2)
+                .frame(width: 44, height: 44)
+                .background(.regularMaterial, in: Circle())
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel("Places")
+        .accessibilityValue(viewModel.places.selected?.name ?? "Current location")
     }
     
     private func errorBanner(message: String) -> some View {

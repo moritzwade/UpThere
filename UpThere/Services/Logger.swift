@@ -20,6 +20,9 @@ enum AppLogger {
     /// Logs for CoreLocation wrapper (LocationService)
     static let locationService = os.Logger(subsystem: subsystem, category: "LocationService")
 
+    /// Logs for saved places (PlacesStore, MapPlaceSearch). Never names or positions.
+    static let places = os.Logger(subsystem: subsystem, category: "Places")
+
     /// Logs for the favorites (FavoritesStore)
     static let favorites = os.Logger(subsystem: subsystem, category: "Favorites")
 
