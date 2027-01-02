@@ -2,7 +2,7 @@ import SwiftUI
 
 extension AltitudeBand {
     /// Dark enough for a white symbol (contrast of at least 4.5:1), in light and in dark mode.
-    /// Orange is not used, it marks the selection.
+    /// Orange is not used, `Color.highlight` marks the selection.
     var color: Color {
         switch self {
         case .high: Color(red: 0.43, green: 0.16, blue: 0.85)
@@ -31,7 +31,7 @@ struct FlightMarker: View {
             .overlay {
                 if isSelected {
                     Circle()
-                        .stroke(.orange, lineWidth: 4)
+                        .stroke(Color.highlight, lineWidth: 4)
                         .padding(-3)
                 }
             }
