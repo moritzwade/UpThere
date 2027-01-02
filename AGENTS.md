@@ -131,11 +131,13 @@ MVVM with SwiftUI and `@Observable` (iOS 17+, macOS 14+), Swift 5.9.
 ```
 UpThere/
 ├── App/          @main entry point
+├── Demo/         synthetic flights for UI tests and images, debug builds only
 ├── Models/       data models
 ├── Services/     network, location, logging, credentials
 ├── ViewModels/   @Observable view models
 └── Views/        SwiftUI views, kept thin
 UpThereTests/     tests, with TestHelpers/ (fixtures) and MockData/ (MockURLProtocol)
+UpThereUITests/   UI tests of the main flows, iOS only
 ```
 
 - `FlightService` is an `actor`. It gets OAuth2 tokens and refreshes them itself.
@@ -150,6 +152,7 @@ worktree, and after adding or removing files or changing `project.yml`.
 
 ```sh
 scripts/check-local.sh   # all tests for iOS and macOS, before every push
+scripts/ui-tests.sh      # UI tests in the simulator, after changes to screens
 
 xcodebuild -project UpThere.xcodeproj -scheme UpThere \
   -destination 'platform=iOS Simulator,id=<UDID>' test
@@ -159,6 +162,10 @@ xcodebuild -project UpThere.xcodeproj -scheme UpThereMac \
 
 - Tests use Swift Testing (`@Test`, `#expect`), not XCTest. Inject a `URLSession` through
   `FlightService(credentials:session:)` and use the fixtures in `TestData`.
+- UI tests (`UpThereUITests`) are the exception and use XCTest, because XCUITest needs it.
+  They run locally only, not in CI, because macOS runners are scarce. Keep them few.
+- The launch argument `-demo` starts a debug build with synthetic flights and a fixed
+  location. Use it for UI tests and for images in PRs.
 - Use your own simulator: one that is shut down, addressed by its UDID. Shut down only the
   one you started, never `all`.
 - Running the app in the simulator: [docs/development.md](docs/development.md).

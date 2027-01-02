@@ -73,6 +73,20 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/UpThere.app/Contents/MacOS/UpThere
 
+  # XCUITest needs XCTest. Runs locally only, see scripts/ui-tests.sh
+  UpThereUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UpThereUITests
+    dependencies:
+      - target: UpThere
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.moritzwade.upthere.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: UpThere
+
 schemes:
   UpThere:
     build:
@@ -103,3 +117,14 @@ schemes:
         - UpThereMacTests
     archive:
       config: Release
+
+  # Separate, so that the unit tests and CI don't run the UI tests
+  UpThereUITests:
+    build:
+      targets:
+        UpThere: all
+        UpThereUITests: test
+    test:
+      config: Debug
+      targets:
+        - UpThereUITests
