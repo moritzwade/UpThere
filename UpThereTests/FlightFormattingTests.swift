@@ -29,4 +29,15 @@ struct FlightFormattingTests {
         #expect(flight.altitudeText(in: .meters) == nil)
         #expect(flight.speedText(in: .kmh) == nil)
     }
+    
+    @Test
+    func testAccessibilityTextLeavesOutMissingValues() throws {
+        let complete = try flight(altitude: 100.0, speed: 100.0)
+        #expect(
+            complete.accessibilityText(altitudeUnit: .meters, speedUnit: .kmh, distanceKm: 12.7)
+                == "TEST1, altitude 100\u{00A0}m, speed 360\u{00A0}km/h, 12\u{00A0}km away"
+        )
+        let empty = try flight(altitude: NSNull(), speed: NSNull())
+        #expect(empty.accessibilityText(altitudeUnit: .meters, speedUnit: .kmh) == "TEST1")
+    }
 }

@@ -84,7 +84,7 @@ struct FlightListView: View {
                 }
             }
         } label: {
-            Image(systemName: "arrow.up.arrow.down")
+            Label("Sort", systemImage: "arrow.up.arrow.down")
         }
     }
 }
@@ -98,44 +98,27 @@ struct FlightRowView: View {
     let onTapped: () -> Void
     @Binding var showDetail: Bool
     
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    
+    private var distanceKm: Double? {
+        userLocation.flatMap { flight.distanceKm(from: $0) }
+    }
+    
     var body: some View {
         HStack(spacing: 12) {
-            // Flight icon with rotation (always first, aligned for all rows)
-            Image(systemName: "airplane")
-                .font(.title2)
-                .foregroundColor(.orange)
-                .rotationEffect(.degrees(flight.iconRotationDegrees))
-                .frame(width: 40)
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text(flight.formattedCallsign)
-                    .font(.headline)
-                    .fontWeight(.bold)
-                
-                HStack(spacing: 8) {
-                    if let altitude = flight.altitudeText(in: settings.altitudeUnit) {
-                        valueLabel(altitude, systemImage: "arrow.up.and.down")
-                    }
-                    
-                    if let speed = flight.speedText(in: settings.speedUnit) {
-                        valueLabel(speed, systemImage: "speedometer")
-                    }
-                }
+            Button(action: onTapped) {
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            
-            Spacer()
-            
-            VStack(alignment: .trailing, spacing: 4) {
-                if let userLocation, let distance = flight.distanceKm(from: userLocation) {
-                    Text("\(Int(distance)) km")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                }
-                
-                Text(flight.originCountry)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(flight.accessibilityText(
+                altitudeUnit: settings.altitudeUnit,
+                speedUnit: settings.speedUnit,
+                distanceKm: distanceKm
+            ))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityIdentifier("row-\(flight.id)")
             
             // The place is always reserved, so that the text doesn't move with the selection
             ZStack {
@@ -158,20 +141,94 @@ struct FlightRowView: View {
             .frame(minHeight: 32)
         }
         .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onTapped()
+    }
+    
+    /// Side by side, or stacked when the text is so large that it would not fit
+    @ViewBuilder
+    private var content: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                icon
+                callsign
+                values
+                distance
+                country
+            }
+        } else {
+            HStack(spacing: 12) {
+                icon
+                    .frame(width: 40)
+                VStack(alignment: .leading, spacing: 4) {
+                    callsign
+                    values
+                }
+                // A long country name wraps, the values don't
+                .layoutPriority(1)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 4) {
+                    distance
+                    country
+                        .multilineTextAlignment(.trailing)
+                }
+            }
         }
     }
     
-    /// Not a `Label`, because a list adds wide spacing to it and breaks the unit into the next line
+    private var icon: some View {
+        Image(systemName: "airplane")
+            .font(.title2)
+            .foregroundColor(.orange)
+            .rotationEffect(.degrees(flight.iconRotationDegrees))
+    }
+    
+    private var callsign: some View {
+        Text(flight.formattedCallsign)
+            .font(.headline)
+            .fontWeight(.bold)
+    }
+    
+    /// A number and its unit always stay on one line
+    private var values: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { valueLabels }
+            VStack(alignment: .leading, spacing: 4) { valueLabels }
+        }
+        .font(.caption)
+        .foregroundColor(.secondary)
+        .lineLimit(1)
+    }
+    
+    @ViewBuilder
+    private var valueLabels: some View {
+        if let altitude = flight.altitudeText(in: settings.altitudeUnit) {
+            valueLabel(altitude, systemImage: "arrow.up.and.down")
+        }
+        if let speed = flight.speedText(in: settings.speedUnit) {
+            valueLabel(speed, systemImage: "speedometer")
+        }
+    }
+    
+    /// Not a `Label`, because a list adds wide spacing to it
     private func valueLabel(_ text: String, systemImage: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: systemImage)
             Text(text)
+        }
+    }
+    
+    @ViewBuilder
+    private var distance: some View {
+        if let distanceKm {
+            Text("\(Int(distanceKm))\u{00A0}km")
+                .font(.subheadline)
+                .fontWeight(.medium)
                 .lineLimit(1)
         }
-        .font(.caption)
-        .foregroundColor(.secondary)
+    }
+    
+    private var country: some View {
+        Text(flight.originCountry)
+            .font(.caption)
+            .foregroundColor(.secondary)
     }
 }
