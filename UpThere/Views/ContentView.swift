@@ -119,6 +119,8 @@ struct ContentView: View {
             selectedTab = .list
         case .settings:
             isShowingSettings = true
+        case .offline:
+            break
         case .selected, .selectedInList, .details, .lost:
             while viewModel.flights.isEmpty, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))

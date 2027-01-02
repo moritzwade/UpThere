@@ -33,20 +33,31 @@ struct FlightListView: View {
     }
     
     var body: some View {
-        List(sortedFlights) { flight in
-            FlightRowView(
-                flight: flight,
-                userLocation: viewModel.userLocation,
-                settings: settings,
-                isSelected: viewModel.isSelected(flight.id),
-                onTapped: { onFlightTapped?(flight) },
-                showDetail: $showDetail
-            )
-            .listRowBackground(
-                viewModel.isSelected(flight.id)
-                    ? Color.highlight.opacity(0.12)
-                    : Color.clear
-            )
+        List {
+            if viewModel.isShowingOldFlights, let date = viewModel.lastUpdateTime {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .foregroundStyle(Color.highlight)
+                        .accessibilityHidden(true)
+                    OldFlightsText(date: date)
+                }
+                .font(.subheadline)
+            }
+            ForEach(sortedFlights) { flight in
+                FlightRowView(
+                    flight: flight,
+                    userLocation: viewModel.userLocation,
+                    settings: settings,
+                    isSelected: viewModel.isSelected(flight.id),
+                    onTapped: { onFlightTapped?(flight) },
+                    showDetail: $showDetail
+                )
+                .listRowBackground(
+                    viewModel.isSelected(flight.id)
+                        ? Color.highlight.opacity(0.12)
+                        : Color.clear
+                )
+            }
         }
         .listStyle(.plain)
         .refreshable {

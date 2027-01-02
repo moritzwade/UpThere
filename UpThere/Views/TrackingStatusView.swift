@@ -78,3 +78,19 @@ private struct LocationSettingsButton: View {
         #endif
     }
 }
+
+/// Says how old the shown flights are, and counts on by itself
+struct OldFlightsText: View {
+    let date: Date
+    
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 10)) { context in
+            Text("Not current: flights from \(Self.age(of: date, now: context.date))")
+        }
+    }
+    
+    static func age(of date: Date, now: Date) -> String {
+        let minutes = Int(now.timeIntervalSince(date) / 60)
+        return minutes < 1 ? "less than 1 min ago" : "\(minutes) min ago"
+    }
+}

@@ -6,6 +6,7 @@ Real-time airplane flight tracker for macOS and iOS.
 
 - Live flight tracking on an interactive map
 - Flight details: altitude, speed, heading, coordinates
+- Shows the last known flights with their age while the data source is not reachable
 - Share a flight with a link to its position
 - Automatic refresh every 5 seconds, or every 10 seconds without an OpenSky account
 - Adaptive UI: split view on iPad, tab view on iPhone
@@ -74,7 +75,7 @@ Uses the [OpenSky Network API](https://opensky-network.org/) for real-time fligh
 
 ## Debugging
 
-The app uses structured logging via Apple's `os.Logger` framework. All logs use the subsystem `com.moritzwade.upthere` with per-component categories: `FlightService`, `LocationService`, and `ViewModel`.
+The app uses structured logging via Apple's `os.Logger` framework. All logs use the subsystem `com.moritzwade.upthere` with per-component categories: `FlightService`, `FlightCache`, `LocationService`, and `ViewModel`.
 
 ### Viewing Logs
 

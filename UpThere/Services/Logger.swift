@@ -20,6 +20,9 @@ enum AppLogger {
     /// Logs for CoreLocation wrapper (LocationService)
     static let locationService = os.Logger(subsystem: subsystem, category: "LocationService")
 
+    /// Logs for the stored flights (FlightCache actor)
+    static let flightCache = os.Logger(subsystem: subsystem, category: "FlightCache")
+
     /// Logs for the main view model state machine
     static let viewModel = os.Logger(subsystem: subsystem, category: "ViewModel")
 }

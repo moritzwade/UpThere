@@ -15,6 +15,10 @@ final class DemoURLProtocol: URLProtocol {
     
     override func startLoading() {
         guard let url = request.url else { return }
+        if DemoMode.screen == .offline, Date().timeIntervalSince(Self.start) > 5 {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
         let body = Self.responseBody(for: url, now: Date(), start: Self.start)
         let response = HTTPURLResponse(
             url: url,

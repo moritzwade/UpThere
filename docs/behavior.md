@@ -35,7 +35,11 @@ described by the code and its tests.
 ## Errors
 
 - An error stays visible until a refresh succeeds, so that it does not flicker with every retry.
-- Flights that are already loaded stay visible when a refresh fails.
+- When a refresh fails, the flights that are already loaded stay visible, marked with their age.
+  After a restart they come from a file. After one hour they are removed.
+- The file with the last flights is in the caches folder and is written at most every 30 seconds.
+  It does not contain the location of the user. Instead, only the stored flights within the
+  search radius of the current location are shown.
 - A selected flight that is missing in new results stays selected with its last values, and the
   details say when it was last received. Gaps in the reception are common.
 
