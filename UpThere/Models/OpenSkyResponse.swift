@@ -18,10 +18,12 @@ struct OpenSkyResponse {
         return states.compactMap { state in
             // Convert NSNumber to Double where needed
             let convertedState = state.map { value -> Any in
-                if let nsNumber = value as? NSNumber {
-                    return nsNumber.doubleValue
+                guard let nsNumber = value as? NSNumber else { return value }
+                // Booleans from JSON are numbers as well, they have to stay Booleans
+                if CFGetTypeID(nsNumber) == CFBooleanGetTypeID() {
+                    return nsNumber.boolValue
                 }
-                return value
+                return nsNumber.doubleValue
             }
             return Flight(from: convertedState, lastUpdate: lastUpdate)
         }

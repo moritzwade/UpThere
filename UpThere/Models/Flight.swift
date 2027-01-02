@@ -138,8 +138,8 @@ extension Flight {
         self.verticalRate = state[11] as? Double
         self.squawk = state[14] as? String
         
-        if let lastContactInt = state[4] as? Int {
-            self.lastContact = Date(timeIntervalSince1970: TimeInterval(lastContactInt))
+        if let lastContact = (state[4] as? Double) ?? (state[4] as? Int).map(Double.init) {
+            self.lastContact = Date(timeIntervalSince1970: lastContact)
         } else {
             self.lastContact = lastUpdate
         }

@@ -116,9 +116,7 @@ struct OpenSkyResponseTests {
         let flights = response.toFlights()
         
         #expect(flights.count == 1)
-        // Note: onGround parsing needs to handle NSNumber from JSONSerialization
-        // Current implementation: (state[8] as? Bool) ?? false
-        // JSON parses 'true' as NSNumber, not Bool
+        #expect(flights[0].onGround)
         #expect(flights[0].baroAltitude == 0.0)
     }
     
@@ -169,5 +167,18 @@ struct OpenSkyResponseTests {
         #expect(throws: OpenSkyError.self) {
             try OpenSkyTrackResponse.parse(from: data)
         }
+    }
+    
+    @Test(arguments: [true, false])
+    func testOnGroundAndLastContactAreTakenFromTheResponse(onGround: Bool) throws {
+        let json = """
+        {"time": 1700000000, "states": [["abc123", "TEST1", "Germany", 1699999990, 1699999991,
+          8.0, 50.0, 1, \(onGround), 1, 0, 0, null, 1, null, false, 0]]}
+        """
+        let flight = try #require(OpenSkyResponse.parse(from: Data(json.utf8)).toFlights().first)
+        #expect(flight.onGround == onGround)
+        #expect(flight.lastContact == Date(timeIntervalSince1970: 1_699_999_991))
+        #expect(flight.baroAltitude == 1)
+        #expect(flight.velocity == 1)
     }
 }
