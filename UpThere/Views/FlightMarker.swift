@@ -18,6 +18,7 @@ struct FlightMarker: View {
 struct FlightMapMarker: View {
     let flight: Flight
     var isSelected = false
+    var isFavorite = false
     var showsAltitude = true
     
     var body: some View {
@@ -35,7 +36,25 @@ struct FlightMapMarker: View {
                         .offset(x: 12)
                 }
             }
+            .favoriteStar(isFavorite)
             .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Marks a favorite at the left, because the altitude is at the right
+    func favoriteStar(_ isFavorite: Bool) -> some View {
+        overlay(alignment: .topLeading) {
+            if isFavorite {
+                Image(systemName: "star.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.black)
+                    .padding(3)
+                    .background(.yellow, in: Circle())
+                    .overlay { Circle().stroke(.white, lineWidth: 1) }
+                    .offset(x: -7, y: -7)
+            }
+        }
     }
 }
 

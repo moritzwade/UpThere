@@ -29,9 +29,15 @@ extension Flight {
     }
     
     /// What VoiceOver says for a flight. Missing values are left out.
-    func accessibilityText(altitudeUnit: AltitudeUnit, speedUnit: SpeedUnit, distanceKm: Double? = nil) -> String {
+    func accessibilityText(
+        altitudeUnit: AltitudeUnit,
+        speedUnit: SpeedUnit,
+        distanceKm: Double? = nil,
+        isFavorite: Bool = false
+    ) -> String {
         [
             formattedCallsign.isEmpty ? "Unknown callsign" : formattedCallsign,
+            isFavorite ? "favorite" : nil,
             altitudeText(in: altitudeUnit).map { onGround ? "on the ground" : "altitude \($0)" },
             speedText(in: speedUnit).map { "speed \($0)" },
             distanceKm.map { "\(Int($0))\u{00A0}km away" }

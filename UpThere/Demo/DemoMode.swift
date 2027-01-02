@@ -21,6 +21,8 @@ enum DemoMode {
         case lost
         /// Every request after the first few seconds fails
         case offline
+        /// Some flights are favorites
+        case favorites, favoritesOnMap, favoritesInList
     }
     
     nonisolated static var screen: Screen? {
@@ -55,9 +57,21 @@ enum DemoMode {
             locationService: DemoLocationService(),
             routeService: FlightRouteService(apiKey: nil, session: session),
             flightCache: flightCache,
+            favorites: demoFavorites(),
             now: now
         )
     }
+}
+
+@MainActor
+private func demoFavorites() -> FavoritesStore {
+    let store = FavoritesStore.ephemeral()
+    if [.favorites, .favoritesOnMap, .favoritesInList].contains(DemoMode.screen) {
+        store.toggle(Favorite(kind: .callsign, value: "AFR3EF"))
+        store.toggle(Favorite(kind: .aircraft, value: "demo05", seenAs: "DLH5IJ"))
+        store.toggle(Favorite(kind: .callsign, value: "SAS7XY"))
+    }
+    return store
 }
 
 /// Always reports the location of `DemoData`

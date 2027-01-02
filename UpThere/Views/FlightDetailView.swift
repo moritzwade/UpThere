@@ -33,6 +33,7 @@ struct FlightDetailView: View {
                     
                     routeSection
                     aircraftSection
+                    favoritesSection
                 }
                 .padding(.horizontal)
                 .padding(.top, 8)
@@ -200,6 +201,18 @@ struct FlightDetailView: View {
             if let position = flight.positionText {
                 DetailRow(title: "Position", value: position)
             }
+        }
+    }
+    
+    // MARK: - Favorites
+    
+    private var favoritesSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Favorites").font(.headline)
+            if let callsign = Favorite.callsign(of: flight) {
+                FavoriteButton(store: viewModel.favorites, favorite: callsign)
+            }
+            FavoriteButton(store: viewModel.favorites, favorite: .aircraft(of: flight))
         }
     }
     

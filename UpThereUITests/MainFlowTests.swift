@@ -82,6 +82,21 @@ final class MainFlowTests: XCTestCase {
         XCTAssertTrue(row.isSelected)
     }
     
+    func testAddsAFavorite() {
+        XCTAssertTrue(app.buttons["marker-demo01"].waitForExistence(timeout: 15))
+        app.buttons["marker-demo01"].tap()
+        app.buttons["selectedFlightCard"].tap()
+        let toggle = app.buttons["toggle-callsign"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        while !toggle.isHittable { app.swipeUp() }
+        toggle.tap()
+        XCTAssertTrue(toggle.isSelected)
+        app.buttons["Done"].tap()
+        
+        app.tabBars.buttons["Favorites"].tap()
+        XCTAssertTrue(app.buttons["favorite-callsign-DLH1AB"].waitForExistence(timeout: 5))
+    }
+    
     func testOpensSettings() {
         app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
