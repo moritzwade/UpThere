@@ -248,7 +248,7 @@ class UpThereViewModel {
                 await reloadForNewArea()
                 return
             }
-            errorMessage = error.localizedDescription
+            errorMessage = RefreshErrorMessage.text(for: error)
             AppLogger.viewModel.error("Refresh failed: \(error.localizedDescription, privacy: .public)")
             await showOldFlights(near: location)
         }

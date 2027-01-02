@@ -38,6 +38,7 @@ described by the code and its tests.
 
 ## Errors
 
+- Error messages say in plain words what is wrong. The technical reason is only in the log.
 - An error stays visible until a refresh succeeds, so that it does not flicker with every retry.
 - When a refresh fails, the flights that are already loaded stay visible, marked with their age.
   After a restart they come from a file. After one hour they are removed.
