@@ -164,15 +164,13 @@ struct FlightDetailView: View {
                 title: "Altitude",
                 value: flight.altitudeText(in: settings.altitudeUnit),
                 note: flight.verticalTrend?.title,
-                noteImage: flight.verticalTrend?.systemImage,
-                color: AltitudeBand(flight: flight, unit: settings.altitudeUnit).color
+                noteImage: flight.verticalTrend?.systemImage
             )
             ValueTile(
                 title: "Speed",
                 value: flight.speedText(in: settings.speedUnit),
                 note: flight.trueTrack.map { "Heading \(Int($0))°" },
-                noteImage: "safari",
-                color: nil
+                noteImage: "safari"
             )
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -269,7 +267,8 @@ struct FlightDetailView: View {
                 // Current position marker
                 if let currentCoord = flight.coordinate {
                     Annotation("Current position", coordinate: currentCoord) {
-                        FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit, isSelected: true)
+                        // The altitude is above the map, and the edge would cut off the bar
+                        FlightMapMarker(flight: flight, isSelected: true, showsAltitude: false)
                     }
                     .annotationTitles(.hidden)
                 }
@@ -302,21 +301,12 @@ private struct ValueTile: View {
     let value: String?
     let note: String?
     let noteImage: String?
-    /// Color of the altitude on the map
-    let color: Color?
     
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                if let color {
-                    Circle()
-                        .fill(color)
-                        .frame(width: 10, height: 10)
-                }
-                Text(title)
-                    .foregroundStyle(.secondary)
-            }
-            .font(.subheadline)
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
             Text(value ?? "Unknown")
                 .font(.title2)
                 .fontWeight(.semibold)
