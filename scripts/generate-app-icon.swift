@@ -10,16 +10,40 @@ let sources = URL(fileURLWithPath: "design/app-icon")
 let output = URL(fileURLWithPath: "UpThere/Resources/Assets.xcassets/AppIcon.appiconset")
 let canvas = 1024.0
 
-func layer(_ name: String) -> NSImage {
-    guard let image = NSImage(contentsOf: sources.appendingPathComponent("\(name).svg")) else {
+/// The shapes are drawn in the colors for a dark background. On a light one they have to be darker.
+let lightColors = [
+    "#6BB5F8": "#2F82D6", // Flight path
+    "#4C7FB2": "#17558F", // Flight path, shaded
+    "#FF8D28": "#F56F00" // Plane
+]
+
+func layer(_ name: String, colors: [String: String] = [:]) -> NSImage {
+    guard var svg = try? String(contentsOf: sources.appendingPathComponent("\(name).svg"), encoding: .utf8) else {
         fatalError("Cannot read \(name).svg, run this from the root of the repo")
+    }
+    for (old, new) in colors {
+        svg = svg.replacingOccurrences(of: old, with: new)
+    }
+    guard let image = NSImage(data: Data(svg.utf8)) else {
+        fatalError("\(name).svg is not a valid image")
     }
     return image
 }
 
-let background = layer("background")
-let motif = [layer("flight-path"), layer("plane")]
+struct Look {
+    let background: NSImage
+    let flightPath: NSImage
+    let plane: NSImage
+}
 
+let dark = Look(background: layer("background-dark"), flightPath: layer("flight-path"), plane: layer("plane"))
+let light = Look(
+    background: layer("background-light"),
+    flightPath: layer("flight-path", colors: lightColors),
+    plane: layer("plane", colors: lightColors)
+)
+
+/// An asset catalog has only one icon for macOS, so it does not follow the appearance there
 enum Style {
     case iOS, iOSDark, iOSTinted, macOS
 }
@@ -36,7 +60,7 @@ func gray(_ image: CGImage) -> CGImage {
 }
 
 func write(_ style: Style, size: Int, to name: String) throws {
-    let isOpaque = style == .iOS || style == .iOSTinted
+    let isOpaque = style != .macOS
     let context = CGContext(
         data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -46,12 +70,11 @@ func write(_ style: Style, size: Int, to name: String) throws {
     context.scaleBy(x: Double(size) / canvas, y: Double(size) / canvas)
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
 
+    let look = style == .iOS ? light : dark
     var frame = CGRect(x: 0, y: 0, width: canvas, height: canvas)
     switch style {
-    case .iOS:
-        background.draw(in: frame)
-    case .iOSDark:
-        break // The system draws its own dark background
+    case .iOS, .iOSDark:
+        look.background.draw(in: frame)
     case .iOSTinted:
         context.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
         context.fill(frame)
@@ -60,14 +83,15 @@ func write(_ style: Style, size: Int, to name: String) throws {
         frame = frame.insetBy(dx: 100, dy: 100)
         context.addPath(CGPath(roundedRect: frame, cornerWidth: 185, cornerHeight: 185, transform: nil))
         context.clip()
-        background.draw(in: frame)
+        look.background.draw(in: frame)
     }
     if size <= 16 {
         // The flight path would only be a blur, so show the plane alone and larger
         let inset = -frame.width * 0.2
-        motif.last?.draw(in: frame.insetBy(dx: inset, dy: inset))
+        look.plane.draw(in: frame.insetBy(dx: inset, dy: inset))
     } else {
-        motif.forEach { $0.draw(in: frame) }
+        look.flightPath.draw(in: frame)
+        look.plane.draw(in: frame)
     }
 
     var image = context.makeImage()!

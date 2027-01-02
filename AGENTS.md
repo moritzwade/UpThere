@@ -142,7 +142,8 @@ UpThereTests/     tests, with TestHelpers/ (fixtures) and MockData/ (MockURLProt
 ```
 
 - `FlightService` is an `actor`. It gets OAuth2 tokens and refreshes them itself.
-- The app icon is drawn in `design/app-icon/*.svg`, one file per layer. After a change, run
+- The app icon is drawn in `design/app-icon/*.svg`, one file per layer, in the colors for dark mode.
+  The script holds the colors for light mode. macOS always shows the dark icon. After a change, run
   `swift scripts/generate-app-icon.swift` and commit the PNGs. Never edit the PNGs.
 - Platform-specific code uses `#if os(macOS)` and `#if os(iOS)`.
 - `project.yml` and `Requirements/README.md` conflict easily.
