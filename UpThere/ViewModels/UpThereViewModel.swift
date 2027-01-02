@@ -209,7 +209,7 @@ class UpThereViewModel {
             await flightCache?.save(CachedFlights(date: fetchTime, flights: newFlights))
             AppLogger.viewModel.debug("Refresh complete: \(self.flights.count, privacy: .public) flights, \(self.trails.count, privacy: .public) trails")
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = RefreshErrorMessage.text(for: error)
             AppLogger.viewModel.error("Refresh failed: \(error.localizedDescription, privacy: .public)")
             await showOldFlights(near: location)
         }

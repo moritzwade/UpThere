@@ -133,8 +133,8 @@ struct FirstRequestTests {
         location.currentLocation = Self.frankfurt
         let viewModel = makeViewModel(.failure(URLError(.notConnectedToInternet)))
         await viewModel.refreshFlights()
-        #expect(viewModel.errorMessage != nil)
-        #expect(viewModel.trackingStatus == .failed(message: viewModel.errorMessage ?? ""))
+        #expect(viewModel.errorMessage == RefreshErrorMessage.offline)
+        #expect(viewModel.trackingStatus == .failed(message: RefreshErrorMessage.offline))
         
         FirstRequestURLProtocol.reset(.success(TestData.validResponseWithMultipleFlights))
         await viewModel.refreshFlights()
