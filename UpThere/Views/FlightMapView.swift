@@ -36,14 +36,16 @@ struct FlightMapView: View {
                     if trail.isValid {
                         let isSelected = viewModel.isSelected(trail.id)
                         MapPolyline(coordinates: trail.coordinates)
-                            .stroke(isSelected ? Color.orange : Color.orange.opacity(0.35), lineWidth: isSelected ? 2.5 : 1.5)
+                            .stroke(isSelected ? Color.highlight : Color.highlight.opacity(0.5), lineWidth: isSelected ? 2.5 : 1.5)
                     }
                 }
                 
                 // Selected flight complete trail (from API)
                 if let selectedTrail = viewModel.selectedFlightTrail, selectedTrail.isValid {
                     MapPolyline(coordinates: selectedTrail.coordinates)
-                        .stroke(Color.orange, lineWidth: 3)
+                        .stroke(.white.opacity(0.8), lineWidth: 6)
+                    MapPolyline(coordinates: selectedTrail.coordinates)
+                        .stroke(Color.highlight, lineWidth: 3)
                 }
                 
                 // Flight markers
@@ -146,14 +148,14 @@ struct FlightMapView: View {
     private func errorBanner(message: String) -> some View {
         HStack {
             Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Color.highlight)
+                .accessibilityHidden(true)
             Text(message)
-                .font(.caption)
+                .font(.subheadline)
             Spacer()
         }
         .padding()
-        .background(.orange.opacity(0.9))
-        .foregroundColor(.white)
-        .cornerRadius(10)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
     }
 }
 

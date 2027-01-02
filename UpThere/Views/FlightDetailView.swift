@@ -116,14 +116,18 @@ struct FlightDetailView: View {
             }
             Spacer(minLength: 0)
             if let status = viewModel.selectedFlightRoute?.displayStatus {
-                Text(status)
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(statusColor.opacity(0.15))
-                    .foregroundColor(statusColor)
-                    .clipShape(Capsule())
+                // The text has the normal color, colored text would be hard to read in light mode
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 8, height: 8)
+                    Text(status)
+                        .fontWeight(.semibold)
+                }
+                .font(.caption)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(statusColor.opacity(0.15), in: Capsule())
             }
         }
     }
@@ -191,14 +195,14 @@ struct FlightDetailView: View {
             if let designator = flight.airlineDesignator {
                 Text(designator)
                     .font(.system(size: 16, weight: .bold, design: .monospaced))
-                    .foregroundColor(.orange)
+                    .foregroundStyle(Color.highlight)
                     .frame(width: 40, height: 40)
-                    .background(Color.orange.opacity(0.15))
+                    .background(Color.highlight.opacity(0.12))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             } else {
                 Image(systemName: "airplane.circle.fill")
                     .font(.system(size: 40))
-                    .foregroundColor(.orange.opacity(0.5))
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -256,7 +260,9 @@ struct FlightDetailView: View {
             Map(position: $cameraPosition) {
                 // Trail polyline
                 MapPolyline(coordinates: trail.coordinates)
-                    .stroke(Color.orange, lineWidth: 3)
+                    .stroke(.white.opacity(0.8), lineWidth: 6)
+                MapPolyline(coordinates: trail.coordinates)
+                    .stroke(Color.highlight, lineWidth: 3)
                 
                 // Current position marker
                 if let currentCoord = flight.coordinate {

@@ -44,7 +44,7 @@ struct FlightListView: View {
             )
             .listRowBackground(
                 viewModel.isSelected(flight.id)
-                    ? Color.orange.opacity(0.1)
+                    ? Color.highlight.opacity(0.12)
                     : Color.clear
             )
         }
@@ -127,7 +127,7 @@ struct FlightRowView: View {
                         showDetail = true
                     } label: {
                         Image(systemName: "info.circle")
-                            .foregroundColor(.orange)
+                            .foregroundStyle(Color.highlight)
                             .font(.title3)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .contentShape(Rectangle())

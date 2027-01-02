@@ -26,7 +26,7 @@ struct FlightMapMarker: View {
             .background(isSelected ? Color(red: 1, green: 0.87, blue: 0.70) : .white, in: Circle())
             .overlay {
                 Circle()
-                    .stroke(isSelected ? Color.orange : Color.gray.opacity(0.3), lineWidth: isSelected ? 3 : 1)
+                    .stroke(isSelected ? Color.highlight : Color.gray.opacity(0.3), lineWidth: isSelected ? 3 : 1)
             }
             // An overlay, so that the plane stays exactly at its position
             .overlay(alignment: .trailing) {
