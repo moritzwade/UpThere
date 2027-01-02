@@ -44,12 +44,26 @@ struct FlightDetailView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .automatic) {
+                    ShareLink(item: shareText) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         dismiss()
                     }
                 }
             }
         }
+    }
+    
+    private var shareText: String {
+        FlightShareText.text(
+            for: flight,
+            route: viewModel.selectedFlightRoute,
+            altitudeUnit: settings.altitudeUnit,
+            speedUnit: settings.speedUnit
+        )
     }
     
     /// Explains why the values no longer change

@@ -27,6 +27,7 @@ final class MainFlowTests: XCTestCase {
         details.tap()
         
         XCTAssertTrue(app.navigationBars["Flight Details"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Share"].exists)
         app.buttons["Done"].tap()
         XCTAssertTrue(app.navigationBars["Flight Details"].waitForNonExistence(timeout: 5))
     }

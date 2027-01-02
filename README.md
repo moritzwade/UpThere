@@ -6,6 +6,7 @@ Real-time airplane flight tracker for macOS and iOS.
 
 - Live flight tracking on an interactive map
 - Flight details: altitude, speed, heading, coordinates
+- Share a flight with a link to its position
 - Automatic refresh every 5 seconds, or every 10 seconds without an OpenSky account
 - Adaptive UI: split view on iPad, tab view on iPhone
 
