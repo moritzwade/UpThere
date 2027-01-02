@@ -50,10 +50,9 @@ struct FlightMapView: View {
                 ForEach(viewModel.filteredFlights) { flight in
                     if let coordinate = flight.coordinate {
                         Annotation(flight.formattedCallsign, coordinate: coordinate) {
-                            FlightAnnotationView(flight: flight, viewModel: viewModel)
-                                .onTapGesture {
-                                    onFlightTapped?(flight)
-                                }
+                            FlightAnnotationView(flight: flight, viewModel: viewModel, settings: settings) {
+                                onFlightTapped?(flight)
+                            }
                         }
                     }
                 }
@@ -137,6 +136,8 @@ struct FlightMapView: View {
             .frame(width: 44, height: 44)
             .background(.regularMaterial, in: Circle())
         }
+        // The button has a fixed size, like the map buttons of the system
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel("Refresh flights")
         .disabled(viewModel.userLocation == nil)
     }
@@ -161,23 +162,34 @@ struct FlightMapView: View {
 struct FlightAnnotationView: View {
     let flight: Flight
     let viewModel: UpThereViewModel
+    let settings: AppSettings
+    let onTapped: () -> Void
     
     private var isSelected: Bool {
         viewModel.isSelected(flight.id)
     }
     
     var body: some View {
-        Image(systemName: "airplane")
-            .font(.title2)
-            .foregroundColor(.orange)
-            .rotationEffect(.degrees(flight.iconRotationDegrees))
-            .padding(8)
-            .background(isSelected ? Color.orange.opacity(0.3) : Color.white.opacity(0.9), in: Circle())
-            .overlay {
-                Circle()
-                    .stroke(isSelected ? Color.orange : Color.gray.opacity(0.3), lineWidth: isSelected ? 3 : 1)
-            }
-            .shadow(radius: 2)
+        Button(action: onTapped) {
+            Image(systemName: "airplane")
+                .font(.title2)
+                .foregroundColor(.orange)
+                .rotationEffect(.degrees(flight.iconRotationDegrees))
+                .padding(8)
+                .background(isSelected ? Color.orange.opacity(0.3) : Color.white.opacity(0.9), in: Circle())
+                .overlay {
+                    Circle()
+                        .stroke(isSelected ? Color.orange : Color.gray.opacity(0.3), lineWidth: isSelected ? 3 : 1)
+                }
+                .shadow(radius: 2)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        // The marker has to fit on the map, the values are also in the list and in the card
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel(flight.accessibilityText(altitudeUnit: settings.altitudeUnit, speedUnit: settings.speedUnit))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("marker-\(flight.id)")
     }
 }
 
@@ -188,26 +200,34 @@ struct SelectedFlightCard: View {
     let isOutdated: Bool
     let onShowDetails: () -> Void
     
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    
     var body: some View {
         Button(action: onShowDetails) {
             HStack(spacing: 12) {
-                Image(systemName: "airplane")
-                    .font(.title2)
-                    .foregroundStyle(.orange)
-                    .rotationEffect(.degrees(flight.iconRotationDegrees))
-                    .accessibilityHidden(true)
+                // Large text needs the whole width
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: "airplane")
+                        .font(.title2)
+                        .foregroundStyle(.orange)
+                        .rotationEffect(.degrees(flight.iconRotationDegrees))
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(flight.formattedCallsign)
                         .font(.headline)
+                        .lineLimit(1)
                     if let values {
                         Text(values)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 }
-                Spacer()
-                Text("Details")
-                    .font(.subheadline)
+                Spacer(minLength: 0)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Text("Details")
+                        .font(.subheadline)
+                }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -220,6 +240,9 @@ struct SelectedFlightCard: View {
         .buttonStyle(.plain)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         .frame(maxWidth: 420)
+        // The map has to stay visible. At this size, every value still fits on one line.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .accessibilityHint("Shows the details")
         .accessibilityIdentifier("selectedFlightCard")
     }
     

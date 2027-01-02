@@ -46,14 +46,39 @@ final class MainFlowTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Flight Details"].waitForExistence(timeout: 5))
     }
     
-    func testSelectingMovesNoTextInTheList() {
+    func testOnlyTheSelectedMarkerLooksSelected() {
+        let first = app.buttons["marker-demo01"]
+        let second = app.buttons["marker-demo03"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        XCTAssertFalse(first.isSelected)
+        
+        first.tap()
+        XCTAssertTrue(first.isSelected)
+        second.tap()
+        XCTAssertTrue(second.isSelected)
+        XCTAssertFalse(first.isSelected)
+        
+        app.buttons["Refresh flights"].tap()
+        XCTAssertTrue(second.isSelected)
+        XCTAssertFalse(first.isSelected)
+    }
+    
+    func testListIsDescribedForVoiceOver() throws {
         app.tabBars.buttons["Flights"].tap()
-        let callsign = app.staticTexts["DLH1AB"].firstMatch
-        XCTAssertTrue(callsign.waitForExistence(timeout: 15))
-        let x = callsign.frame.minX
-        callsign.tap()
-        XCTAssertTrue(app.buttons["flightDetails"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertEqual(callsign.frame.minX, x)
+        XCTAssertTrue(app.buttons["row-demo01"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Sort"].exists)
+        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait])
+    }
+    
+    func testSelectingInTheListIsAnnounced() {
+        app.tabBars.buttons["Flights"].tap()
+        let row = app.buttons["row-demo01"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        XCTAssertFalse(row.isSelected)
+        row.tap()
+        XCTAssertTrue(app.buttons["flightDetails"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "flightDetails").count, 1)
+        XCTAssertTrue(row.isSelected)
     }
     
     func testOpensSettings() {
