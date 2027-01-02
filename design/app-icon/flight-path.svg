@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="846" y1="490" x2="700" y2="770">
+      <stop offset="0" stop-color="#4C7FB2" stop-opacity="0"/>
+      <stop offset="1" stop-color="#4C7FB2"/>
+    </linearGradient>
+  </defs>
+  <!-- Shaded inside of the lower ribbon -->
+  <path fill="url(#fade)" d="M828 490 C820 660 690 800 455 822 C690 850 864 690 864 490 Z"/>
+  <!-- Shaded part where both ribbons meet -->
+  <path fill="#4C7FB2" d="M157 588 C185 735 300 842 440 867 C395 835 352 790 352 730 C352 700 362 675 380 655 L395 635 L290 670 Z"/>
+  <!-- Upper ribbon, from the tail of the plane to the top -->
+  <path fill="#6BB5F8" d="M695 201 C640 168 577 150 512 150 C312 150 150 312 150 512 C150 540 153 566 158 592 C180 642 230 686 290 686 C340 686 378 662 415 632 L383 600 C355 632 328 651 293 651 C240 651 202 600 202 490 C202 310 340 155 520 154 C580 154 640 172 695 201 Z"/>
+  <!-- Lower ribbon, from the tail of the plane to the right -->
+  <path fill="#6BB5F8" d="M810 310 C850 370 873 440 873 512 C873 712 712 874 512 874 C485 874 460 871 437 866 C380 840 336 790 336 730 C336 690 350 662 375 640 L417 632 C390 655 372 685 372 730 C372 790 425 824 495 824 C690 824 864 680 864 490 C864 425 845 360 810 310 Z"/>
+</svg>
