@@ -127,7 +127,7 @@ struct SettingsView: View {
             SecureField("Client Secret", text: $settings.customClientSecret)
 
             VStack(alignment: .leading, spacing: 4) {
-                Label("Overrides environment variables", systemImage: "info.circle")
+                Label("Optional. With an account, flights can refresh more often.", systemImage: "info.circle")
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Link("Get credentials at opensky-network.org",
@@ -156,7 +156,7 @@ struct SettingsView: View {
                 .autocorrectionDisabled()
 
             VStack(alignment: .leading, spacing: 4) {
-                Label("Overrides environment variables", systemImage: "info.circle")
+                Label("Optional. Adds airports and times to the details.", systemImage: "info.circle")
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Link("Get API key at aviationstack.com",

@@ -7,6 +7,7 @@ struct FlightDetailView: View {
     @Bindable var viewModel: UpThereViewModel
     @Bindable var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     @State private var cameraPosition: MapCameraPosition = .automatic
     
@@ -14,105 +15,33 @@ struct FlightDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // Header
                     headerView
                     
                     if viewModel.isSelectedFlightOutdated {
                         outdatedNotice
                     }
                     
-                    // Trail map
+                    valueTiles
+                    
                     if let trail = viewModel.selectedFlightTrail, trail.isValid {
                         trailMapView(trail: trail)
                     } else if viewModel.isLoadingTrail {
-                        HStack {
-                            Spacer()
-                            ProgressView("Loading flight trail...")
-                            Spacer()
-                        }
-                        .padding()
+                        ProgressView("Loading flight trail...")
+                            .frame(maxWidth: .infinity)
+                            .padding()
                     }
                     
-                    // Route info section (NEW)
                     routeSection
-                    
-                    Divider()
-                    
-                    // Info
-                    Group {
-                        Text("Flight Information").font(.headline)
-                        HStack {
-                            Text("Callsign:")
-                            Spacer()
-                            Text(flight.formattedCallsign).fontWeight(.medium)
-                        }
-                        HStack {
-                            Text("Aircraft ID:")
-                            Spacer()
-                            Text(flight.id).fontWeight(.medium)
-                        }
-                        HStack {
-                            Text("Country:")
-                            Spacer()
-                            Text(flight.originCountry).fontWeight(.medium)
-                        }
-                    }
-                    .padding(.horizontal)
-                    
-                    Divider()
-                    
-                    // Position
-                    Group {
-                        Text("Position").font(.headline)
-                        if let altitude = flight.altitudeText(in: settings.altitudeUnit) {
-                            HStack {
-                                Text("Altitude:")
-                                Spacer()
-                                Text(altitude).fontWeight(.medium)
-                            }
-                        }
-                        if let speed = flight.speedText(in: settings.speedUnit) {
-                            HStack {
-                                Text("Speed:")
-                                Spacer()
-                                Text(speed).fontWeight(.medium)
-                            }
-                        }
-                        if let track = flight.trueTrack {
-                            HStack {
-                                Text("Heading:")
-                                Spacer()
-                                Text("\(Int(track))°").fontWeight(.medium)
-                            }
-                        }
-                    }
-                    .padding(.horizontal)
-                    
-                    Divider()
-                    
-                    // Coordinates
-                    Group {
-                        Text("Coordinates").font(.headline)
-                        if let lat = flight.latitude {
-                            HStack {
-                                Text("Latitude:")
-                                Spacer()
-                                Text(String(format: "%.6f°", lat)).fontWeight(.medium)
-                            }
-                        }
-                        if let lon = flight.longitude {
-                            HStack {
-                                Text("Longitude:")
-                                Spacer()
-                                Text(String(format: "%.6f°", lon)).fontWeight(.medium)
-                            }
-                        }
-                    }
-                    .padding(.horizontal)
+                    aircraftSection
                 }
+                .padding(.horizontal)
+                .padding(.top, 8)
                 .padding(.bottom, 40)
             }
             .navigationTitle("Flight Details")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .automatic) {
                     Button("Done") {
@@ -132,7 +61,6 @@ struct FlightDetailView: View {
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
-        .padding(.horizontal)
     }
     
     // MARK: - Airline Info Helpers
@@ -170,62 +98,91 @@ struct FlightDetailView: View {
     // MARK: - Header View
     
     private var headerView: some View {
-        HStack {
-            Spacer()
-            VStack(spacing: 12) {
-                HStack(spacing: 12) {
-                    // Airline logo (from API or local database)
-                    if let url = logoURL {
-                        AsyncImage(url: url) { phase in
-                            switch phase {
-                            case .success(let image):
-                                image
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fit)
-                                    .frame(width: 40, height: 40)
-                            case .failure, .empty:
-                                airlineDesignatorBadge
-                            @unknown default:
-                                airlineDesignatorBadge
-                            }
-                        }
-                    } else {
-                        airlineDesignatorBadge
-                    }
-                    
-                    Image(systemName: "airplane")
-                        .font(.system(size: 60))
-                        .foregroundColor(.orange)
-                        .rotationEffect(.degrees(flight.iconRotationDegrees))
-                }
-                
+        HStack(spacing: 12) {
+            airlineLogo
+            VStack(alignment: .leading, spacing: 2) {
                 Text(flight.formattedCallsign)
                     .font(.title2)
                     .fontWeight(.bold)
-                
-                // Route display (e.g., "LAX → BOS")
+                if let airline = airlineDisplayName {
+                    Text(airline)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
                 if let route = viewModel.selectedFlightRoute?.formattedRoute {
                     Text(route)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
-                
-                // Flight status badge
-                if let status = viewModel.selectedFlightRoute?.displayStatus {
-                    Text(status)
-                        .font(.caption)
-                        .fontWeight(.semibold)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(statusColor.opacity(0.15))
-                        .foregroundColor(statusColor)
-                        .clipShape(Capsule())
+                        .font(.headline)
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
+            if let status = viewModel.selectedFlightRoute?.displayStatus {
+                Text(status)
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(statusColor.opacity(0.15))
+                    .foregroundColor(statusColor)
+                    .clipShape(Capsule())
+            }
         }
-        .padding()
-        .background(Color.orange.opacity(0.1))
+    }
+    
+    /// From the API or the local database
+    @ViewBuilder
+    private var airlineLogo: some View {
+        if let url = logoURL {
+            AsyncImage(url: url) { phase in
+                if case .success(let image) = phase {
+                    image
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 40, height: 40)
+                } else {
+                    airlineDesignatorBadge
+                }
+            }
+            .accessibilityHidden(true)
+        } else {
+            airlineDesignatorBadge
+                .accessibilityHidden(true)
+        }
+    }
+    
+    // MARK: - Altitude and Speed
+    
+    private var valueTiles: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            ValueTile(
+                title: "Altitude",
+                value: flight.altitudeText(in: settings.altitudeUnit),
+                note: flight.verticalTrend?.title,
+                noteImage: flight.verticalTrend?.systemImage
+            )
+            ValueTile(
+                title: "Speed",
+                value: flight.speedText(in: settings.speedUnit),
+                note: flight.trueTrack.map { "Heading \(Int($0))°" },
+                noteImage: "safari"
+            )
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    
+    // MARK: - Aircraft
+    
+    private var aircraftSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Aircraft").font(.headline)
+            DetailRow(title: "Country of registration", value: flight.originCountry)
+            DetailRow(title: "ICAO 24-bit address", value: flight.id.uppercased())
+            if let position = flight.positionText {
+                DetailRow(title: "Position", value: position)
+            }
+        }
     }
     
     /// Airline designator badge when logo is unavailable
@@ -269,78 +226,25 @@ struct FlightDetailView: View {
     private var routeSection: some View {
         let route = viewModel.selectedFlightRoute
         let hasAirportData = route?.departureAirportIata != nil || route?.arrivalAirportIata != nil
-        let hasAirlineData = airlineDisplayName != nil
         
-        if hasAirlineData || hasAirportData || viewModel.isLoadingRoute {
-            Group {
+        if hasAirportData {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("Route").font(.headline)
-                
-                // Airline — from API or local database
-                if let airline = airlineDisplayName {
-                    HStack {
-                        Text("Airline:")
-                        Spacer()
-                        Text(airline).fontWeight(.medium)
-                    }
+                if let code = route?.departureAirportIata {
+                    DetailRow(title: "Origin", value: code, note: route?.departureAirportName)
                 }
-                
-                // Origin airport (from API)
-                if let depAirport = route?.departureAirportIata {
-                    HStack {
-                        Text("Origin:")
-                        Spacer()
-                        VStack(alignment: .trailing) {
-                            Text(depAirport).fontWeight(.medium)
-                            if let name = route?.departureAirportName {
-                                Text(name)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                    }
+                if let code = route?.arrivalAirportIata {
+                    DetailRow(title: "Destination", value: code, note: route?.arrivalAirportName)
                 }
-                
-                // Destination airport (from API)
-                if let arrAirport = route?.arrivalAirportIata {
-                    HStack {
-                        Text("Destination:")
-                        Spacer()
-                        VStack(alignment: .trailing) {
-                            Text(arrAirport).fontWeight(.medium)
-                            if let name = route?.arrivalAirportName {
-                                Text(name)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                    }
-                }
-                
-                // Estimated/Scheduled arrival (from API)
-                if let estimatedArrival = route?.estimatedArrival {
-                    HStack {
-                        Text("Est. Arrival:")
-                        Spacer()
-                        Text(estimatedArrival, style: .time).fontWeight(.medium)
-                    }
-                } else if let scheduledArrival = route?.scheduledArrival {
-                    HStack {
-                        Text("Scheduled Arrival:")
-                        Spacer()
-                        Text(scheduledArrival, style: .time).fontWeight(.medium)
-                    }
-                }
-                
-                // Loading indicator for route data
-                if viewModel.isLoadingRoute && route == nil {
-                    HStack {
-                        Spacer()
-                        ProgressView("Loading route info...")
-                        Spacer()
-                    }
+                if let arrival = route?.estimatedArrival {
+                    DetailRow(title: "Estimated arrival", value: arrival.formatted(date: .omitted, time: .shortened))
+                } else if let arrival = route?.scheduledArrival {
+                    DetailRow(title: "Scheduled arrival", value: arrival.formatted(date: .omitted, time: .shortened))
                 }
             }
-            .padding(.horizontal)
+        } else if viewModel.isLoadingRoute {
+            ProgressView("Loading route info...")
+                .frame(maxWidth: .infinity)
         }
     }
     
@@ -356,18 +260,11 @@ struct FlightDetailView: View {
                 
                 // Current position marker
                 if let currentCoord = flight.coordinate {
-                    Annotation(flight.formattedCallsign, coordinate: currentCoord) {
-                        Image(systemName: "airplane")
-                            .font(.title2)
-                            .foregroundColor(.orange)
-                            .rotationEffect(.degrees(flight.iconRotationDegrees))
-                            .padding(8)
-                            .background(Color.orange.opacity(0.3), in: Circle())
-                            .overlay {
-                                Circle()
-                                    .stroke(Color.orange, lineWidth: 3)
-                            }
+                    Annotation("Current position", coordinate: currentCoord) {
+                        // The altitude is above the map, and the edge would cut off the bar
+                        FlightMapMarker(flight: flight, isSelected: true, showsAltitude: false)
                     }
+                    .annotationTitles(.hidden)
                 }
                 
                 // Trail start marker
@@ -388,6 +285,82 @@ struct FlightDetailView: View {
                 }
             }
         }
-        .padding(.horizontal)
+    }
+}
+
+/// One of the values that people look for first
+private struct ValueTile: View {
+    let title: String
+    /// Nil if the aircraft does not report it
+    let value: String?
+    let note: String?
+    let noteImage: String?
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Text(value ?? "Unknown")
+                .font(.title2)
+                .fontWeight(.semibold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            if let note {
+                HStack(spacing: 4) {
+                    if let noteImage {
+                        Image(systemName: noteImage)
+                            .accessibilityHidden(true)
+                    }
+                    Text(note)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Title and value side by side, or below each other if they don't fit
+private struct DetailRow: View {
+    let title: String
+    let value: String
+    var note: String?
+    
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                titleText
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing) { valueTexts }
+            }
+            .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                titleText
+                valueTexts
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+    
+    private var titleText: some View {
+        Text(title)
+            .foregroundStyle(.secondary)
+    }
+    
+    @ViewBuilder
+    private var valueTexts: some View {
+        Text(value)
+            .fontWeight(.medium)
+        if let note {
+            Text(note)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }

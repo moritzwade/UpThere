@@ -69,7 +69,8 @@ struct FlightMapView: View {
             // All buttons share one stack, so the native map buttons can't overlap the custom ones.
             // Nothing is added to it while the app is used, so that no button moves.
             VStack(spacing: 12) {
-                HStack {
+                HStack(alignment: .top) {
+                    AltitudeLegend(unit: settings.altitudeUnit)
                     Spacer()
                     VStack(spacing: 12) {
                         refreshButton
@@ -98,7 +99,7 @@ struct FlightMapView: View {
             .padding(.bottom, Self.legalLinkHeight)
         }
         .mapScope(mapScope)
-        .navigationTitle("Flights")
+        .navigationTitle("Map")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -171,16 +172,7 @@ struct FlightAnnotationView: View {
     
     var body: some View {
         Button(action: onTapped) {
-            Image(systemName: "airplane")
-                .font(.title2)
-                .foregroundColor(.orange)
-                .rotationEffect(.degrees(flight.iconRotationDegrees))
-                .padding(8)
-                .background(isSelected ? Color.orange.opacity(0.3) : Color.white.opacity(0.9), in: Circle())
-                .overlay {
-                    Circle()
-                        .stroke(isSelected ? Color.orange : Color.gray.opacity(0.3), lineWidth: isSelected ? 3 : 1)
-                }
+            FlightMapMarker(flight: flight, isSelected: isSelected)
                 .shadow(radius: 2)
                 .contentShape(Circle())
         }
@@ -207,11 +199,7 @@ struct SelectedFlightCard: View {
             HStack(spacing: 12) {
                 // Large text needs the whole width
                 if !dynamicTypeSize.isAccessibilitySize {
-                    Image(systemName: "airplane")
-                        .font(.title2)
-                        .foregroundStyle(.orange)
-                        .rotationEffect(.degrees(flight.iconRotationDegrees))
-                        .accessibilityHidden(true)
+                    FlightMarker(flight: flight)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(flight.formattedCallsign)

@@ -4,11 +4,11 @@ import Testing
 @testable import UpThere
 
 struct FlightFormattingTests {
-    private func flight(altitude: Any, speed: Any) throws -> Flight {
+    private func flight(altitude: Any, speed: Any, onGround: Bool = false, verticalRate: Any = 0.0) throws -> Flight {
         try #require(Flight(
             from: [
-                "a", "TEST1", "Germany", 0, 0, 8.0, 50.0, altitude, false, speed,
-                90.0, 0.0, NSNull(), altitude, NSNull(), false, 0
+                "a", "TEST1", "Germany", 0, 0, 8.0, 50.0, altitude, onGround, speed,
+                90.0, verticalRate, NSNull(), altitude, NSNull(), false, 0
             ],
             lastUpdate: Date()
         ))
@@ -39,5 +39,37 @@ struct FlightFormattingTests {
         )
         let empty = try flight(altitude: NSNull(), speed: NSNull())
         #expect(empty.accessibilityText(altitudeUnit: .meters, speedUnit: .kmh) == "TEST1")
+    }
+    
+    @Test
+    func testFlightOnTheGroundHasNoAltitude() throws {
+        let flight = try flight(altitude: 100.0, speed: 1.0, onGround: true, verticalRate: 5.0)
+        #expect(flight.altitudeText(in: .meters) == "On ground")
+        #expect(flight.verticalTrend == nil)
+        #expect(AltitudeScale.position(of: flight) == 0)
+        #expect(flight.accessibilityText(altitudeUnit: .meters, speedUnit: .kmh).contains("on the ground"))
+    }
+    
+    @Test
+    func testVerticalTrend() throws {
+        #expect(try flight(altitude: 1.0, speed: 1.0, verticalRate: 5.0).verticalTrend == .climbing)
+        #expect(try flight(altitude: 1.0, speed: 1.0, verticalRate: -5.0).verticalTrend == .descending)
+        #expect(try flight(altitude: 1.0, speed: 1.0, verticalRate: 0.3).verticalTrend == .level)
+        #expect(try flight(altitude: 1.0, speed: 1.0, verticalRate: NSNull()).verticalTrend == nil)
+    }
+    
+    @Test
+    func testPositionOnTheAltitudeScale() throws {
+        #expect(AltitudeScale.position(of: try flight(altitude: 6_000.0, speed: 1.0)) == 0.5)
+        #expect(AltitudeScale.position(of: try flight(altitude: 13_500.0, speed: 1.0)) == 1)
+        #expect(AltitudeScale.position(of: try flight(altitude: -30.0, speed: 1.0)) == 0)
+        #expect(AltitudeScale.position(of: try flight(altitude: NSNull(), speed: 1.0)) == nil)
+    }
+    
+    @Test
+    func testPositionIsRounded() throws {
+        let text = try #require(try flight(altitude: 1.0, speed: 1.0).positionText)
+        #expect(text.hasSuffix("°\u{00A0}E"))
+        #expect(text.contains("°\u{00A0}N"))
     }
 }

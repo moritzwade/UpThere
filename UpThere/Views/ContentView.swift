@@ -44,19 +44,25 @@ struct ContentView: View {
                 // iPhone: Tab-based navigation
                 TabView(selection: $selectedTab) {
                     NavigationStack {
-                        // The divider keeps the map from extending under the search field, which would be unreadable
-                        VStack(spacing: 0) {
-                            Divider()
-                            FlightMapView(
-                                viewModel: viewModel,
-                                settings: settings,
-                                onFlightTapped: { viewModel.selectFlight($0) },
-                                showDetail: $showDetail
-                            )
-                        }
-                        .searchable(text: $viewModel.searchText, prompt: searchPrompt)
+                        FlightMapView(
+                            viewModel: viewModel,
+                            settings: settings,
+                            onFlightTapped: { viewModel.selectFlight($0) },
+                            showDetail: $showDetail
+                        )
                         #if os(iOS)
-                        .toolbar { settingsToolbarItem }
+                        .safeAreaInset(edge: .top, spacing: 0) {
+                            MapSearchBar(text: $viewModel.searchText, prompt: searchPrompt) {
+                                isShowingSettings = true
+                            }
+                        }
+                        // Keeps the status bar readable above the map
+                        .overlay(alignment: .top) {
+                            Color.clear
+                                .frame(height: 0)
+                                .background(.regularMaterial)
+                        }
+                        .toolbar(.hidden, for: .navigationBar)
                         #endif
                     }
                     .tabItem {
