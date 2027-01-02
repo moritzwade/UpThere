@@ -34,7 +34,7 @@ struct FlightMapView: View {
                 // Flight trails (polylines) - accumulated 5-minute trails
                 ForEach(viewModel.filteredTrails) { trail in
                     if trail.isValid {
-                        let isSelected = viewModel.selectedFlight?.id == trail.id
+                        let isSelected = viewModel.isSelected(trail.id)
                         MapPolyline(coordinates: trail.coordinates)
                             .stroke(isSelected ? Color.orange : Color.orange.opacity(0.35), lineWidth: isSelected ? 2.5 : 1.5)
                     }
@@ -50,7 +50,7 @@ struct FlightMapView: View {
                 ForEach(viewModel.filteredFlights) { flight in
                     if let coordinate = flight.coordinate {
                         Annotation(flight.formattedCallsign, coordinate: coordinate) {
-                            FlightAnnotationView(flight: flight, isSelected: viewModel.selectedFlight?.id == flight.id)
+                            FlightAnnotationView(flight: flight, viewModel: viewModel)
                                 .onTapGesture {
                                     onFlightTapped?(flight)
                                 }
@@ -153,10 +153,16 @@ struct FlightMapView: View {
     }
 }
 
-/// Custom annotation view for flights
+/// Custom annotation view for flights.
+/// Reads the selection itself instead of getting it as a value: MapKit decides when it redraws the
+/// content of an annotation, and a marker with an old value would look selected when it is not.
 struct FlightAnnotationView: View {
     let flight: Flight
-    let isSelected: Bool
+    let viewModel: UpThereViewModel
+    
+    private var isSelected: Bool {
+        viewModel.isSelected(flight.id)
+    }
     
     var body: some View {
         Image(systemName: "airplane")
