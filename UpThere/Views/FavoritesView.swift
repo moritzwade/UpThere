@@ -57,7 +57,7 @@ struct FavoritesView: View {
         HStack(spacing: 12) {
             Group {
                 if let flight {
-                    FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit, font: .subheadline)
+                    FlightMarker(flight: flight)
                 } else {
                     Image(systemName: "star")
                         .foregroundStyle(.secondary)

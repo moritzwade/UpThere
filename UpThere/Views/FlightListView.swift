@@ -190,7 +190,8 @@ struct FlightRowView: View {
     }
     
     private var icon: some View {
-        FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit, font: .subheadline, isFavorite: isFavorite)
+        FlightMarker(flight: flight)
+            .favoriteStar(isFavorite)
     }
     
     private var callsign: some View {
