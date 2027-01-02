@@ -37,12 +37,15 @@ enum DemoData {
     ]
     
     /// Position after the given time on a straight course
-    static func position(of aircraft: Aircraft, after elapsed: TimeInterval) -> CLLocationCoordinate2D {
+    static func position(
+        of aircraft: Aircraft,
+        after elapsed: TimeInterval,
+        around origin: CLLocationCoordinate2D = location.coordinate
+    ) -> CLLocationCoordinate2D {
         let distanceKm = aircraft.speed * elapsed / 1000
         let radians = aircraft.track * .pi / 180
         let northKm = aircraft.northKm + cos(radians) * distanceKm
         let eastKm = aircraft.eastKm + sin(radians) * distanceKm
-        let origin = location.coordinate
         return CLLocationCoordinate2D(
             latitude: origin.latitude + northKm / 111,
             longitude: origin.longitude + eastKm / (111 * cos(origin.latitude * .pi / 180))
@@ -50,11 +53,16 @@ enum DemoData {
     }
     
     /// Response of `/states/all`
-    static func states(at now: Date, since start: Date, without hidden: String? = nil) -> [String: Any] {
+    static func states(
+        at now: Date,
+        since start: Date,
+        without hidden: String? = nil,
+        around origin: CLLocationCoordinate2D = location.coordinate
+    ) -> [String: Any] {
         let elapsed = now.timeIntervalSince(start)
         let time = Int(now.timeIntervalSince1970)
         let states: [[Any]] = aircraft.filter { $0.icao24 != hidden }.map { item in
-            let position = position(of: item, after: elapsed)
+            let position = position(of: item, after: elapsed, around: origin)
             let altitude: Any = item.altitude.map { max($0 + item.verticalRate * elapsed, 0) } ?? NSNull()
             return [
                 item.icao24, item.callsign, item.country, time, time,
@@ -66,11 +74,16 @@ enum DemoData {
     }
     
     /// Response of `/tracks/all`: the last 20 minutes
-    static func track(icao24: String, at now: Date, since start: Date) -> [String: Any]? {
+    static func track(
+        icao24: String,
+        at now: Date,
+        since start: Date,
+        around origin: CLLocationCoordinate2D = location.coordinate
+    ) -> [String: Any]? {
         guard let item = aircraft.first(where: { $0.icao24 == icao24 }) else { return nil }
         let elapsed = now.timeIntervalSince(start)
         let path: [[Any]] = stride(from: -1200.0, through: 0, by: 60).map { offset in
-            let position = position(of: item, after: elapsed + offset)
+            let position = position(of: item, after: elapsed + offset, around: origin)
             return [
                 now.timeIntervalSince1970 + offset, position.latitude, position.longitude,
                 item.altitude ?? NSNull(), item.track, item.onGround

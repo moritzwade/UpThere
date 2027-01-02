@@ -67,6 +67,10 @@ class UpThereViewModel {
     /// Favorites of the user, stored on the device
     let favorites: FavoritesStore
     
+    /// Saved places and the chosen one, stored on the device
+    let places: PlacesStore
+    let placeSearch: any PlaceSearching
+    
     // MARK: - Services
     private let flightService: FlightService
     private let locationService: any LocationProviding
@@ -87,6 +91,11 @@ class UpThereViewModel {
         locationService.currentLocation
     }
     
+    /// Flights are loaded around the chosen place, or else around the current location
+    var searchCenter: CLLocation? {
+        places.selected?.location ?? userLocation
+    }
+    
     /// Authorization status for location
     var locationAuthorized: Bool {
         locationService.authorizationStatus.isAuthorized
@@ -100,7 +109,7 @@ class UpThereViewModel {
     /// What to tell the user while no flights are shown
     var trackingStatus: TrackingStatus {
         TrackingStatus(
-            hasLocation: userLocation != nil,
+            hasLocation: searchCenter != nil,
             isLocationDenied: locationStatus != .notDetermined && !locationAuthorized,
             hasLocationTimedOut: hasLocationTimedOut,
             hasFlights: !flights.isEmpty,
@@ -115,6 +124,11 @@ class UpThereViewModel {
     
     /// Whether the first request is still held back because the location is unknown
     private var isWaitingForLocation = false
+    
+    private var isTracking = false
+    
+    /// Changes with the area, so that results of a request for the previous area can be told apart
+    private var areaVersion = 0
     
     /// Whether access is granted, but no location arrived in time
     private var hasLocationTimedOut = false
@@ -131,12 +145,16 @@ class UpThereViewModel {
         routeService: FlightRouteService? = nil,
         flightCache: FlightCache? = .shared,
         favorites: FavoritesStore? = nil,
+        places: PlacesStore? = nil,
+        placeSearch: any PlaceSearching = MapPlaceSearch(),
         now: @escaping () -> Date = Date.init
     ) {
         self.settings = settings
         self.flightCache = flightCache
         self.now = now
         self.favorites = favorites ?? .shared
+        self.places = places ?? .shared
+        self.placeSearch = placeSearch
         self.flightService = flightService
             ?? FlightService(credentials: ResolvedCredentials.resolve(from: settings))
         self.locationService = locationService ?? LocationService()
@@ -150,14 +168,20 @@ class UpThereViewModel {
         AppLogger.viewModel.info("Starting flight tracking")
         locationService.startUpdating()
         observeSettingsChanges()
-        
-        // Flights are only loaded around the user, so nothing is requested before the location is known
+        isTracking = true
+        loadWhenLocationIsKnown()
+    }
+    
+    /// Flights are only loaded around the user or a chosen place, so nothing is requested before
+    /// the location is known
+    private func loadWhenLocationIsKnown() {
         startTask?.cancel()
+        stopAutoRefresh()
         isWaitingForLocation = true
         hasLocationTimedOut = false
         startTask = Task {
             await Self.waitForLocation(
-                location: { self.userLocation },
+                location: { self.searchCenter },
                 status: { self.locationStatus },
                 onTimeoutChange: { self.hasLocationTimedOut = $0 }
             )
@@ -175,6 +199,7 @@ class UpThereViewModel {
         AppLogger.viewModel.info("Stopping flight tracking")
         startTask?.cancel()
         startTask = nil
+        isTracking = false
         isWaitingForLocation = false
         stopAutoRefresh()
         settingsObserverTask?.cancel()
@@ -190,12 +215,13 @@ class UpThereViewModel {
     /// Manual refresh
     func refreshFlights() async {
         guard !isLoading else { return }
-        guard let location = userLocation else {
+        guard let location = searchCenter else {
             AppLogger.viewModel.info("Refresh skipped, the location is unknown")
             return
         }
         
         isLoading = true
+        let version = areaVersion
         
         do {
             let boundingBox = BoundingBox.around(
@@ -206,6 +232,10 @@ class UpThereViewModel {
             AppLogger.viewModel.debug("Fetching flights in bounding box")
             
             let newFlights = try await flightService.fetchFlights(in: boundingBox)
+            guard version == areaVersion else {
+                await reloadForNewArea()
+                return
+            }
             let fetchTime = now()
             
             show(newFlights, at: fetchTime)
@@ -214,12 +244,50 @@ class UpThereViewModel {
             await flightCache?.save(CachedFlights(date: fetchTime, flights: newFlights))
             AppLogger.viewModel.debug("Refresh complete: \(self.flights.count, privacy: .public) flights, \(self.trails.count, privacy: .public) trails")
         } catch {
+            guard version == areaVersion else {
+                await reloadForNewArea()
+                return
+            }
             errorMessage = RefreshErrorMessage.text(for: error)
             AppLogger.viewModel.error("Refresh failed: \(error.localizedDescription, privacy: .public)")
             await showOldFlights(near: location)
         }
         
         isLoading = false
+    }
+    
+    private func reloadForNewArea() async {
+        AppLogger.viewModel.info("Discarded a response, the area has changed")
+        isLoading = false
+        await refreshFlights()
+    }
+    
+    /// Show flights around a saved place, or around the current location for nil
+    func selectPlace(_ place: SavedPlace?) {
+        guard place?.id != places.selected?.id else { return }
+        places.select(place)
+        areaDidChange()
+    }
+    
+    func removePlace(_ place: SavedPlace) {
+        let wasSelected = places.selected?.id == place.id
+        places.remove(place)
+        if wasSelected { areaDidChange() }
+    }
+    
+    /// Nothing of the previous area may look as if it was in the new one
+    private func areaDidChange() {
+        let target = places.selected == nil ? "the current location" : "a saved place"
+        AppLogger.viewModel.info("Switched to \(target, privacy: .public)")
+        areaVersion += 1
+        selectFlight(nil)
+        flights = []
+        trails.removeAll()
+        lastUpdateTime = nil
+        errorMessage = nil
+        isShowingOldFlights = false
+        expiryTask?.cancel()
+        if isTracking { loadWhenLocationIsKnown() }
     }
     
     /// Replace the shown flights with new results, and update what belongs to them
@@ -234,7 +302,8 @@ class UpThereViewModel {
     
     /// Keep the loaded flights after a failed request, or use the stored ones, up to the age limit
     private func showOldFlights(near location: CLLocation) async {
-        if flights.isEmpty, let cached = await flightCache?.load(now: now()) {
+        let version = areaVersion
+        if flights.isEmpty, let cached = await flightCache?.load(now: now()), version == areaVersion {
             let radius = settings.searchRadius.rawValue
             let nearby = cached.flights.filter { ($0.distanceKm(from: location) ?? .infinity) <= radius }
             AppLogger.viewModel.info("\(nearby.count, privacy: .public) of the stored flights are in the area")

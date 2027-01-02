@@ -97,6 +97,27 @@ final class MainFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["favorite-callsign-DLH1AB"].waitForExistence(timeout: 5))
     }
     
+    func testAddsAndLeavesAPlace() {
+        XCTAssertTrue(app.buttons["marker-demo01"].waitForExistence(timeout: 15))
+        app.buttons["Places"].tap()
+        let search = app.textFields["placeSearch"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Hamburg\n")
+        let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hamburg Airport'")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        result.tap()
+        
+        XCTAssertTrue(app.buttons["marker-demo01"].waitForExistence(timeout: 15))
+        XCTAssertEqual(app.buttons["Places"].value as? String, "Hamburg Airport")
+        
+        app.buttons["Places"].tap()
+        XCTAssertTrue(app.buttons["place-Hamburg Airport"].waitForExistence(timeout: 5))
+        app.buttons["place-current"].tap()
+        XCTAssertTrue(app.buttons["marker-demo01"].waitForExistence(timeout: 15))
+        XCTAssertEqual(app.buttons["Places"].value as? String, "Current location")
+    }
+    
     func testOpensSettings() {
         app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))

@@ -51,13 +51,13 @@ enum TrackingStatus: Equatable {
         case .findingLocation, .loadingFlights, .showingFlights:
             return nil
         case .locationDenied:
-            return "UpThere needs your location to show flights near you. Allow access in the system settings."
+            return "UpThere needs your location to show flights near you. Allow access in the system settings, or choose a place on the map."
         case .locationUnavailable:
             return "Flights are loaded as soon as your location is known. Check the location settings if this takes long."
         case .failed(let message):
             return message
         case .noFlights:
-            return "No flights detected in your area"
+            return "No flights detected in this area"
         }
     }
     
