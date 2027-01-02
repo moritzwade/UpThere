@@ -12,8 +12,11 @@ struct Flight: Identifiable, Hashable {
     /// Country where the aircraft is registered
     let originCountry: String
     
-    /// Unix timestamp of last position update
+    /// Time of the last signal from the aircraft
     let lastContact: Date
+    
+    /// Time of the last position, or nil if it is not reported
+    let positionTime: Date?
     
     /// Current longitude (-180 to 180)
     let longitude: Double?
@@ -138,10 +141,12 @@ extension Flight {
         self.verticalRate = state[11] as? Double
         self.squawk = state[14] as? String
         
-        if let lastContact = (state[4] as? Double) ?? (state[4] as? Int).map(Double.init) {
-            self.lastContact = Date(timeIntervalSince1970: lastContact)
-        } else {
-            self.lastContact = lastUpdate
-        }
+        self.positionTime = Self.date(from: state[3])
+        self.lastContact = Self.date(from: state[4]) ?? lastUpdate
+    }
+    
+    private static func date(from value: Any) -> Date? {
+        let seconds = (value as? Double) ?? (value as? Int).map(Double.init)
+        return seconds.map { Date(timeIntervalSince1970: $0) }
     }
 }
