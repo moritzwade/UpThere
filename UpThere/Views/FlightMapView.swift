@@ -178,9 +178,13 @@ struct FlightAnnotationView: View {
         viewModel.isSelected(flight.id)
     }
     
+    private var isFavorite: Bool {
+        viewModel.favorites.isFavorite(flight)
+    }
+    
     var body: some View {
         Button(action: onTapped) {
-            FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit, isSelected: isSelected)
+            FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit, isSelected: isSelected, isFavorite: isFavorite)
                 // Flights from an earlier request are no longer where they are shown
                 .opacity(viewModel.isShowingOldFlights ? 0.6 : 1)
                 .shadow(radius: 2)
@@ -189,7 +193,11 @@ struct FlightAnnotationView: View {
         .buttonStyle(.plain)
         // The marker has to fit on the map, the values are also in the list and in the card
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityLabel(flight.accessibilityText(altitudeUnit: settings.altitudeUnit, speedUnit: settings.speedUnit))
+        .accessibilityLabel(flight.accessibilityText(
+            altitudeUnit: settings.altitudeUnit,
+            speedUnit: settings.speedUnit,
+            isFavorite: isFavorite
+        ))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("marker-\(flight.id)")
     }

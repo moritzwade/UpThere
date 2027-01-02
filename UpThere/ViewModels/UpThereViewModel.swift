@@ -64,6 +64,9 @@ class UpThereViewModel {
     /// Whether we're currently fetching route info for the selected flight
     var isLoadingRoute = false
     
+    /// Favorites of the user, stored on the device
+    let favorites: FavoritesStore
+    
     // MARK: - Services
     private let flightService: FlightService
     private let locationService: any LocationProviding
@@ -127,11 +130,13 @@ class UpThereViewModel {
         locationService: (any LocationProviding)? = nil,
         routeService: FlightRouteService? = nil,
         flightCache: FlightCache? = .shared,
+        favorites: FavoritesStore? = nil,
         now: @escaping () -> Date = Date.init
     ) {
         self.settings = settings
         self.flightCache = flightCache
         self.now = now
+        self.favorites = favorites ?? .shared
         self.flightService = flightService
             ?? FlightService(credentials: ResolvedCredentials.resolve(from: settings))
         self.locationService = locationService ?? LocationService()

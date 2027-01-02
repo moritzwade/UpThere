@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var showDetail = false
     @State private var columnVisibility = NavigationSplitViewVisibility.automatic
     @State private var isShowingSettings = false
+    @State private var isShowingFavorites = false
     @State private var selectedTab = AppTab.map
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
@@ -29,6 +30,7 @@ struct ContentView: View {
                     )
                     .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: 400)
                     .searchable(text: $viewModel.searchText, prompt: searchPrompt)
+                    .toolbar { favoritesToolbarItem }
                 } detail: {
                     FlightMapView(
                         viewModel: viewModel,
@@ -86,6 +88,17 @@ struct ContentView: View {
                         Label("Flights", systemImage: "airplane")
                     }
                     .tag(AppTab.list)
+                    
+                    NavigationStack {
+                        FavoritesView(viewModel: viewModel, settings: settings, onShow: showOnMap)
+                            #if os(iOS)
+                            .toolbar { settingsToolbarItem }
+                            #endif
+                    }
+                    .tabItem {
+                        Label("Favorites", systemImage: "star")
+                    }
+                    .tag(AppTab.favorites)
                 }
             }
         }
@@ -99,6 +112,19 @@ struct ContentView: View {
             if let flight = viewModel.selectedFlight {
                 FlightDetailView(flight: flight, viewModel: viewModel, settings: settings)
             }
+        }
+        .sheet(isPresented: $isShowingFavorites) {
+            NavigationStack {
+                FavoritesView(viewModel: viewModel, settings: settings, onShow: showOnMap)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { isShowingFavorites = false }
+                        }
+                    }
+            }
+            #if os(macOS)
+            .frame(minWidth: 360, minHeight: 400)
+            #endif
         }
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(settings: settings)
@@ -115,12 +141,15 @@ struct ContentView: View {
     private func openDemoScreen() async {
         guard let screen = DemoMode.screen else { return }
         switch screen {
-        case .list:
+        case .list, .favoritesInList:
             selectedTab = .list
         case .settings:
             isShowingSettings = true
-        case .offline:
+        case .offline, .favoritesOnMap:
             break
+        case .favorites:
+            selectedTab = .favorites
+            isShowingFavorites = horizontalSizeClass == .regular
         case .selected, .selectedInList, .details, .lost:
             while viewModel.flights.isEmpty, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -131,6 +160,25 @@ struct ContentView: View {
         }
     }
     #endif
+    
+    private func showOnMap(_ flight: Flight) {
+        // Selecting a selected flight would deselect it
+        if !viewModel.isSelected(flight.id) {
+            viewModel.selectFlight(flight)
+        }
+        isShowingFavorites = false
+        selectedTab = .map
+    }
+    
+    private var favoritesToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .automatic) {
+            Button {
+                isShowingFavorites = true
+            } label: {
+                Label("Favorites", systemImage: "star")
+            }
+        }
+    }
     
     private let searchPrompt = "Callsign or airline"
     
@@ -150,4 +198,5 @@ struct ContentView: View {
 private enum AppTab {
     case map
     case list
+    case favorites
 }

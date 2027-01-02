@@ -19,6 +19,7 @@ struct FlightMarker: View {
     let altitudeUnit: AltitudeUnit
     var font: Font = .title3
     var isSelected = false
+    var isFavorite = false
     
     var body: some View {
         Image(systemName: "airplane")
@@ -33,6 +34,17 @@ struct FlightMarker: View {
                     Circle()
                         .stroke(Color.highlight, lineWidth: 4)
                         .padding(-3)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if isFavorite {
+                    Image(systemName: "star.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.black)
+                        .padding(3)
+                        .background(.yellow, in: Circle())
+                        .overlay { Circle().stroke(.white, lineWidth: 1) }
+                        .offset(x: 7, y: -7)
                 }
             }
             .accessibilityHidden(true)

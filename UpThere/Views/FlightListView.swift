@@ -49,6 +49,7 @@ struct FlightListView: View {
                     userLocation: viewModel.userLocation,
                     settings: settings,
                     isSelected: viewModel.isSelected(flight.id),
+                    isFavorite: viewModel.favorites.isFavorite(flight),
                     onTapped: { onFlightTapped?(flight) },
                     showDetail: $showDetail
                 )
@@ -106,6 +107,7 @@ struct FlightRowView: View {
     let userLocation: CLLocation?
     @Bindable var settings: AppSettings
     let isSelected: Bool
+    let isFavorite: Bool
     let onTapped: () -> Void
     @Binding var showDetail: Bool
     
@@ -126,7 +128,8 @@ struct FlightRowView: View {
             .accessibilityLabel(flight.accessibilityText(
                 altitudeUnit: settings.altitudeUnit,
                 speedUnit: settings.speedUnit,
-                distanceKm: distanceKm
+                distanceKm: distanceKm,
+                isFavorite: isFavorite
             ))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityIdentifier("row-\(flight.id)")
@@ -186,7 +189,7 @@ struct FlightRowView: View {
     }
     
     private var icon: some View {
-        FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit, font: .subheadline)
+        FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit, font: .subheadline, isFavorite: isFavorite)
     }
     
     private var callsign: some View {
