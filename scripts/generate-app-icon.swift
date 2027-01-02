@@ -70,7 +70,7 @@ func write(_ style: Style, size: Int, to name: String) throws {
     context.scaleBy(x: Double(size) / canvas, y: Double(size) / canvas)
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
 
-    let look = style == .iOS ? light : dark
+    let look = style == .iOS || style == .macOS ? light : dark
     var frame = CGRect(x: 0, y: 0, width: canvas, height: canvas)
     switch style {
     case .iOS, .iOSDark:
