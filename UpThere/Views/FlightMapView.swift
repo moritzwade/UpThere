@@ -184,7 +184,7 @@ struct FlightAnnotationView: View {
     
     var body: some View {
         Button(action: onTapped) {
-            FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit, isSelected: isSelected, isFavorite: isFavorite)
+            FlightMapMarker(flight: flight, isSelected: isSelected, isFavorite: isFavorite)
                 // Flights from an earlier request are no longer where they are shown
                 .opacity(viewModel.isShowingOldFlights ? 0.6 : 1)
                 .shadow(radius: 2)
@@ -217,7 +217,7 @@ struct SelectedFlightCard: View {
             HStack(spacing: 12) {
                 // Large text needs the whole width
                 if !dynamicTypeSize.isAccessibilitySize {
-                    FlightMarker(flight: flight, altitudeUnit: settings.altitudeUnit)
+                    FlightMarker(flight: flight)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(flight.formattedCallsign)

@@ -46,7 +46,7 @@ struct FlightFormattingTests {
         let flight = try flight(altitude: 100.0, speed: 1.0, onGround: true, verticalRate: 5.0)
         #expect(flight.altitudeText(in: .meters) == "On ground")
         #expect(flight.verticalTrend == nil)
-        #expect(AltitudeBand(flight: flight, unit: .meters) == .groundOrUnknown)
+        #expect(AltitudeScale.position(of: flight) == 0)
         #expect(flight.accessibilityText(altitudeUnit: .meters, speedUnit: .kmh).contains("on the ground"))
     }
     
@@ -59,16 +59,11 @@ struct FlightFormattingTests {
     }
     
     @Test
-    func testAltitudeBandsUseTheLimitsOfTheUnit() throws {
-        // 3,020 m are 9,908 ft: already medium in meters, still low in feet, as the legend says
-        let flight = try flight(altitude: 3_020.0, speed: 1.0)
-        #expect(AltitudeBand(flight: flight, unit: .meters) == .medium)
-        #expect(AltitudeBand(flight: flight, unit: .feet) == .low)
-        #expect(AltitudeBand(flight: try self.flight(altitude: 9_000.0, speed: 1.0), unit: .meters) == .veryHigh)
-        #expect(AltitudeBand(flight: try self.flight(altitude: 8_999.0, speed: 1.0), unit: .meters) == .high)
-        #expect(AltitudeBand(flight: try self.flight(altitude: 1_500.0, speed: 1.0), unit: .meters) == .low)
-        #expect(AltitudeBand(flight: try self.flight(altitude: 1_499.0, speed: 1.0), unit: .meters) == .veryLow)
-        #expect(AltitudeBand(flight: try self.flight(altitude: NSNull(), speed: 1.0), unit: .meters) == .groundOrUnknown)
+    func testPositionOnTheAltitudeScale() throws {
+        #expect(AltitudeScale.position(of: try flight(altitude: 6_000.0, speed: 1.0)) == 0.5)
+        #expect(AltitudeScale.position(of: try flight(altitude: 13_500.0, speed: 1.0)) == 1)
+        #expect(AltitudeScale.position(of: try flight(altitude: -30.0, speed: 1.0)) == 0)
+        #expect(AltitudeScale.position(of: try flight(altitude: NSNull(), speed: 1.0)) == nil)
     }
     
     @Test
